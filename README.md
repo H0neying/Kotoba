@@ -1,4 +1,9 @@
 # Kotoba for Android
+[Android APK 다운로드](https://github.com/H0neying/Kotoba/releases/latest/download/kotoba.apk) · [최신 배포](https://github.com/H0neying/Kotoba/releases/latest)
+
+앱 이름은 **Kotoba**입니다. 기존 앱을 삭제하지 않고 APK를 덮어 설치하세요. 1.1.0 앱에서는 설정 → 앱 업데이트에 **H0neying/Kotoba**를 입력해 새 버전을 받을 수 있습니다. 앱 실행 시 하루 한 번 새 버전을 확인하며, 마지막 설치는 Android에서 확인합니다.
+
+2026-12-02에 1.1.1 원격 게시를 마쳤습니다. [GitHub 빌드·검사](https://github.com/H0neying/Kotoba/actions/runs/46805930974)가 통과했고, 공개 APK를 다시 내려받아 로컬 파일과 SHA-256이 같은지 확인했습니다.
 
 한국어 사용자를 위한 일본어 학습 앱. Android 8.0 이상을 지원하며 기본 학습은 로그인·인터넷 없이 동작합니다.
 
