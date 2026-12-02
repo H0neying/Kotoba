@@ -1,0 +1,58 @@
+plugins { id 'com.android.application' }
+
+def appVersion = new Properties()
+rootProject.file('version.properties').withInputStream { appVersion.load(it) }
+def updateRepository = providers.gradleProperty('kotoba.updateRepository').orElse(
+    providers.environmentVariable('KOTOBA_UPDATE_REPOSITORY')).getOrElse('')
+if (updateRepository && !(updateRepository ==~ /[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+/)) {
+    throw new GradleException('Invalid GitHub update repository')
+}
+def signingPath = System.getenv('KOTOBA_KEYSTORE_PATH')
+
+android {
+    namespace 'app.kotobapath.offline'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.kotobapath.offline'
+        minSdk 26
+        targetSdk 35
+        versionCode appVersion.getProperty('versionCode').toInteger()
+        versionName appVersion.getProperty('versionName')
+        buildConfigField 'String', 'UPDATE_REPOSITORY', '"' + updateRepository + '"'
+        testInstrumentationRunner 'android.test.InstrumentationTestRunner'
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        if (signingPath) {
+            distribution {
+                storeFile file(signingPath)
+                storePassword System.getenv('KOTOBA_STORE_PASSWORD')
+                keyAlias System.getenv('KOTOBA_KEY_ALIAS')
+                keyPassword System.getenv('KOTOBA_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.debug'; versionNameSuffix '-debug' }
+        release { minifyEnabled false }
+        distribution {
+            initWith release
+            // Keep the ID and signing key of the already installed 1.0 debug app.
+            applicationIdSuffix '.debug'
+            signingConfig signingPath ? signingConfigs.distribution : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    useLibrary 'android.test.runner'
+    useLibrary 'android.test.base'
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

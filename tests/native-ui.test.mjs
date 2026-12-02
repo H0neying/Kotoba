@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+test('All 60 lessons, placement, native save, import confirmation, export and ChatGPT handoff work in a DOM adapter',async()=>{
+  const curriculum=JSON.parse(fs.readFileSync('app/src/main/assets/curriculum.json'));
+  const kanji=JSON.parse(fs.readFileSync('app/src/main/assets/kanji.json'));
+  const elements=new Map(),handlers={},windowHandlers={},calls={};let stored=null;
+  const element=s=>{if(!elements.has(s))elements.set(s,{innerHTML:'',textContent:'',style:{},focus(){},append(b){this.child=b;},scrollTop:0,scrollHeight:0,value:'',disabled:false});return elements.get(s);};
+  globalThis.document={querySelector:element,createElement:()=>({}),addEventListener:(n,f)=>(handlers[n]??=[]).push(f)};
+  globalThis.window={addEventListener:(n,f)=>windowHandlers[n]=f,scrollTo(){},location:{reload(){}}};
+  globalThis.KotobaNative={
+    loadProgress:()=>JSON.stringify({ok:true,state:stored}),saveProgress:s=>{stored=JSON.parse(s);return '{"ok":true}';},
+    resetProgress:s=>{stored=JSON.parse(s);return '{"ok":true}';},
+    ready:()=>calls.ready=true,stopSpeaking(){},speak:t=>calls.spoken=t,recognize:()=>calls.recognize=true,
+    copyText:t=>calls.copied=t,openLink:u=>calls.link=u,voiceSettings(){},
+    exportBackup:s=>calls.exported=JSON.parse(s),importBackup:()=>calls.import=true,
+    connectChatGpt:()=>calls.connected=true,chooseChatGptModel:()=>calls.models=true,
+    requestAiQuiz:s=>calls.aiRequest=JSON.parse(s),updateSettings:()=>calls.updates=true,
+    installJapaneseVoice:()=>calls.voiceInstall=true
+  };
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw new Error('Browser storage must not be used');}});
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{}});
+  const previousFetch=globalThis.fetch;
+  globalThis.fetch=async url=>{
+    assert(['/curriculum.json','/kanji.json'].includes(url),'Unexpected network request: '+url);
+    return {ok:true,json:async()=>url==='/curriculum.json'?curriculum:kanji};
+  };
+  const click=async(action,extra={})=>{for(const fn of handlers.click)await fn({target:{closest:selector=>selector==='[data-action]'?{dataset:{action,...extra}}:null},preventDefault(){}});};
+  try{
+    await import('../app/src/main/assets/app.js');assert(calls.ready);
+    await click('begin');assert.equal(stored.started,true);
+    for(const lesson of curriculum.lessons){
+      await click('lesson',{id:lesson.id});await click('game-start');
+      for(const q of lesson.quiz){
+        if(q.type==='order'){for(let i=0;i<q.tokens.length;i++)await click('token',{value:String(i)});await click('check-order');}
+        else await click('answer',{value:q.answer});
+        assert.match(element('#overlay').innerHTML,/정확합니다/);await click('game-next');
+      }
+      await click('finish-lesson-silent');await click('done');
+    }
+    assert.equal(Object.keys(stored.completed).length,60);assert.equal(stored.xp,1800);
+    await click('diagnose');for(const q of curriculum.diagnostic)await click('diag-answer',{value:q.answer});assert.equal(stored.level,'N1');
+    await click('kanji-detail',{value:'𠮟'});await click('kanji-mark',{value:'𠮟',grade:'2'});assert.equal(stored.kanji['𠮟'],2);
+    await click('settings');assert.match(element('#overlay').innerHTML,/이 휴대폰에 자동 저장/);assert.doesNotMatch(element('#overlay').innerHTML,/PWA|서버의 OpenAI/);
+    await click('voice-install');assert(calls.voiceInstall);
+    await click('export');assert.equal(calls.exported.xp,1800);await click('import');assert(calls.import);
+    const backup={...structuredClone(stored),xp:1234};windowHandlers['kotoba-import']({detail:JSON.stringify(backup)});
+    assert.equal(stored.xp,1800,'Import must wait for confirmation');assert.match(element('#overlay').innerHTML,/1234/);
+    element('#restore-slot').child.onclick();assert.equal(stored.xp,1234);
+    windowHandlers['kotoba-import']({detail:'{"schema":500}'});assert.equal(stored.xp,1234);assert.match(element('#toast').textContent,/기존 기록은 유지/);
+    await click('practice-mode',{value:'chatgpt'});assert.equal(stored.practiceMode,'chatgpt');
+    await click('lesson',{id:curriculum.lessons[0].id});await click('chatgpt-companion');await click('copy-prompt');assert.match(calls.copied,/日本語|일본어/);
+    await click('speak',{value:'こんにちは'});assert.equal(calls.spoken,'こんにちは');
+    await click('record');assert(calls.recognize);
+    await click('kanji-detail',{value:'国'});assert.match(element('#overlay').innerHTML,/國/);
+    await click('kanji-toggle',{value:'国',key:'showKoreanForm',scope:'detail'});assert.equal(stored.showKoreanForm,false);assert.doesNotMatch(element('#overlay').innerHTML,/<strong>한국 한자<\/strong>/);
+    await click('kanji-toggle',{value:'国',key:'showKoreanForm',scope:'detail'});assert.equal(stored.showKoreanForm,true);
+    await click('lesson',{id:curriculum.lessons[0].id});await click('ai-intro');await click('chatgpt-connect');assert(calls.connected);
+    await click('ai-generate',{id:'b01'});assert.equal(calls.aiRequest.id,'b01');assert.equal(calls.aiRequest.access_token,undefined);
+    const generated={type:'choice',prompt:'学生です는?',options:['학생입니다','선생님입니다','의사입니다','회사원입니다'],answer:'학생입니다',explanation:'学生는 학생입니다.'};
+    windowHandlers['kotoba-ai-quiz']({detail:JSON.stringify({lessonId:'b01',text:JSON.stringify({questions:[generated]})})});
+    assert.equal(stored.aiQuizzes.length,1);assert.match(element('#overlay').innerHTML,/学生です는/);
+    await click('ai-answer',{value:generated.answer});assert.match(element('#overlay').innerHTML,/정확합니다/);await click('ai-next');assert.equal(stored.aiQuizzes[0].score,100);assert.equal(stored.xp,1236);
+    await click('updates');assert(calls.updates);
+    await click('reset');assert.equal(stored.xp,1236);await click('reset-confirm');assert.equal(stored.xp,0);
+  } finally {globalThis.fetch=previousFetch;delete globalThis.localStorage;}
+});

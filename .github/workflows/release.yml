@@ -1,0 +1,72 @@
+name: Build and publish Android update
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      KOTOBA_UPDATE_REPOSITORY: ${{ github.repository }}
+      KOTOBA_STORE_PASSWORD: ${{ secrets.KOTOBA_STORE_PASSWORD }}
+      KOTOBA_KEY_ALIAS: ${{ secrets.KOTOBA_KEY_ALIAS }}
+      KOTOBA_KEY_PASSWORD: ${{ secrets.KOTOBA_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: microsoft
+          java-version: '21'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Validate version and signing configuration
+        shell: pwsh
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KOTOBA_KEYSTORE_BASE64 }}
+        run: |
+          $version = Get-Content -LiteralPath version.properties -Raw | ConvertFrom-StringData
+          if ($env:GITHUB_REF_TYPE -ne 'tag' -or $env:GITHUB_REF_NAME -ne ('v' + $version.versionName)) { throw 'Run this workflow on the matching version tag.' }
+          if (-not $env:KEYSTORE_BASE64 -or -not $env:KOTOBA_STORE_PASSWORD -or -not $env:KOTOBA_KEY_ALIAS -or -not $env:KOTOBA_KEY_PASSWORD) { throw 'Configure the retained signing key in Actions secrets, or publish locally with PUBLISH-UPDATE.cmd.' }
+          $keyPath = Join-Path $env:RUNNER_TEMP kotoba-signing.keystore
+          [IO.File]::WriteAllBytes($keyPath, [Convert]::FromBase64String($env:KEYSTORE_BASE64))
+          "KOTOBA_KEYSTORE_PATH=$keyPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Install pinned SDK components
+        shell: pwsh
+        run: |
+          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" 'platforms;android-35' 'build-tools;35.0.0'
+          if ($LASTEXITCODE -ne 0) { throw 'SDK setup failed' }
+      - name: Test learning and backup behavior
+        run: node --test tests/*.test.mjs
+      - name: Build, lint and test Android protocols
+        shell: pwsh
+        run: |
+          & ./scripts/windows.ps1 -Task Verify -NoOpen
+          if ($LASTEXITCODE -ne 0) { throw 'Android verification failed' }
+      - name: Verify APK and prepare update metadata
+        shell: pwsh
+        run: |
+          & "$env:ANDROID_HOME/build-tools/35.0.0/apksigner.bat" verify --verbose app/build/outputs/apk/distribution/app-distribution.apk
+          if ($LASTEXITCODE -ne 0) { throw 'APK signature verification failed' }
+          node scripts/create-update.mjs $env:GITHUB_REPOSITORY app/build/outputs/apk/distribution/app-distribution.apk dist
+      - name: Publish release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME dist/kotoba.apk dist/update.json dist/SHA256SUMS --repo $env:GITHUB_REPOSITORY --verify-tag --title "Kotoba $env:GITHUB_REF_NAME" --notes-file release-notes.txt --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
+      - name: Remove temporary signing material
+        if: always()
+        shell: pwsh
+        run: |
+          $keyPath = [IO.Path]::GetFullPath((Join-Path $env:RUNNER_TEMP kotoba-signing.keystore))
+          if (-not $keyPath.StartsWith([IO.Path]::GetFullPath($env:RUNNER_TEMP))) { throw 'Unexpected key path' }
+          if (Test-Path -LiteralPath $keyPath) { Remove-Item -LiteralPath $keyPath -Force }

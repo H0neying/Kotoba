@@ -1,0 +1,3 @@
+export function conversationPrompt(lesson){
+ return `일본어 회화 연습을 도와주세요.\n저는 한국어 사용자이며 한자와 kana는 알지만, 현재 학습 단계는 ${lesson.level}입니다.\n오늘의 목표: ${lesson.goal}\n오늘 배운 표현: ${lesson.grammar}\n설명: ${lesson.explanation}\n어휘: ${lesson.words.map(w=>`${w.jp}(${w.kana})=${w.ko}`).join(', ')}\n상황: ${lesson.roleplay.scene}\n\n다음 규칙으로 짧은 역할극을 진행하세요.\n1. 한 번에 짧은 일본어 질문 하나만 하고 제 답변을 기다리세요.\n2. 배운 표현과 수준에 맞는 어휘를 우선 사용하세요.\n3. 막히면 한국어 뜻, 핵심 단어, 문장 틀 순서로 힌트를 주세요.\n4. 의미가 통하는 자연스러운 다른 답도 인정하세요.\n5. 수정할 때는 핵심 오류 하나만 한국어로 설명하고 다시 말하게 하세요.\n6. 텍스트만으로 발음이나 JLPT 수준을 판정하지 마세요.\n7. 5차례 대화 후 복습할 표현 3개를 정리하세요.\n첫 질문은 다음으로 시작하세요: ${lesson.roleplay.first}`;
+}

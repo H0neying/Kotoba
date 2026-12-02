@@ -1,0 +1,78 @@
+name: Publish verified Kotoba APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'release-assets/current/**'
+      - '.github/workflows/publish-prebuilt.yml'
+      - 'scripts/verify-release.mjs'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: publish-kotoba
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: microsoft
+          java-version: '21'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify staged release and learning behavior
+        shell: pwsh
+        run: |
+          node scripts/verify-release.mjs $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw 'Staged release verification failed' }
+          node --test tests/*.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Learning tests failed' }
+      - name: Install pinned Android SDK
+        shell: pwsh
+        run: |
+          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" 'platforms;android-35' 'build-tools;35.0.0'
+          if ($LASTEXITCODE -ne 0) { throw 'SDK setup failed' }
+      - name: Build source, lint and test protocols
+        shell: pwsh
+        run: |
+          & ./scripts/windows.ps1 -Task Verify -NoOpen
+          if ($LASTEXITCODE -ne 0) { throw 'Source verification failed' }
+          # Publish only the staged APK signed on the owner's PC.
+          # The runner's locally built APK is for compilation/lint/tests only.
+      - name: Verify retained APK signer and app name
+        shell: pwsh
+        run: |
+          $apk = 'release-assets/current/kotoba.apk'
+          $signature = @(& "$env:ANDROID_HOME/build-tools/35.0.0/apksigner.bat" verify --verbose --print-certs $apk)
+          if ($LASTEXITCODE -ne 0) { throw 'APK signature invalid' }
+          $expected = 'dd42a491c0bcb265aab26955b2c5a5e4ba476fd14183b27bd9be5dca68fbc187'
+          if (-not ($signature -match ('^Signer #1 certificate SHA-256 digest: ' + $expected + '$'))) { throw 'APK signer differs from the installed original app' }
+          $badging = @(& "$env:ANDROID_HOME/build-tools/35.0.0/aapt.exe" dump badging $apk)
+          if ($LASTEXITCODE -ne 0 -or -not ($badging -match "^application-label:'Kotoba'$")) { throw 'Unexpected APK app name' }
+          if ($badging -match '^application-debuggable') { throw 'Distribution APK must not enable debugging' }
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $info = Get-Content -LiteralPath release-assets/current/update.json -Raw | ConvertFrom-Json
+          $tag = 'v' + $info.versionName
+          $existing = gh release view $tag --repo $env:GITHUB_REPOSITORY --json isDraft 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            if (-not ($existing | ConvertFrom-Json).isDraft) { throw 'This version is already published; increment version.properties instead of replacing it.' }
+          } else {
+            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Kotoba $($info.versionName)" --notes-file release-notes.txt --draft
+            if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed' }
+          }
+          gh release upload $tag release-assets/current/kotoba.apk release-assets/current/update.json release-assets/current/SHA256SUMS --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Release upload failed' }
+          gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
