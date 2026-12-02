@@ -48,11 +48,15 @@ public final class MainActivity extends Activity {
     static final String ORIGIN = "https://appassets.androidplatform.net";
     static final int EXPORT = 301, IMPORT = 302, RECOGNIZE = 303, INSTALL_VOICE = 304;
     private static final Set<String> ASSETS = new HashSet<>(Arrays.asList(
-        "/", "/index.html", "/app.js", "/core.js", "/learning.js", "/native-store.js", "/companion.js",
+        "/", "/index.html", "/app.js", "/core.js", "/learning.js", "/native-store.js", "/companion.js", "/conversation.js",
         "/curriculum.json", "/kanji.json", "/style.css", "/icon.svg", "/icon-192.png", "/icon-512.png"));
     private static final Set<String> EXTERNAL_HOSTS = new HashSet<>(Arrays.asList(
         "chatgpt.com", "www.bunka.go.jp", "www.jlpt.jp", "www.irodori.jpf.go.jp"));
     private WebView web;
+    private FrameLayout root;
+    private ConversationStore conversations;
+    private ConversationScreen conversation;
+    private boolean conversationOpen;
     private ProgressDatabase progress;
     private ChatGptClient chatgpt;
     private AppUpdater updater;
@@ -72,9 +76,10 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         progress = new ProgressDatabase(this);
+        conversations = new ConversationStore(progress);
         chatgpt = new ChatGptClient(this, this::emit);
         updater = new AppUpdater(this, this::emit);
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(247, 249, 245));
         web = new WebView(this);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
@@ -148,6 +153,8 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         web.loadUrl(ORIGIN + "/index.html");
+        if (savedInstanceState != null && savedInstanceState.getBoolean("conversationOpen"))
+            web.post(() -> openConversation(""));
     }
     private static boolean isLocal(Uri uri) {
         return "https".equals(uri.getScheme()) && "appassets.androidplatform.net".equals(uri.getHost())
@@ -172,6 +179,7 @@ public final class MainActivity extends Activity {
             + ",{detail:" + JSONObject.quote(value) + "}));";
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
+            if (conversationOpen && "kotoba-message".equals(name)) conversation.message(value);
             if (pageReady) web.evaluateJavascript(script, null); else queuedEvents.add(script);
         });
     }
@@ -259,6 +267,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void handleBack() {
+        if (conversationOpen) { if (conversation.save()) closeConversation(); return; }
         web.evaluateJavascript("window.kotobaBack ? window.kotobaBack() : false", result -> {
             if (!"true".equals(result)) new AlertDialog.Builder(this)
                 .setMessage("앱을 종료할까요? 저장된 학습 기록은 유지됩니다.")
@@ -267,10 +276,40 @@ public final class MainActivity extends Activity {
         });
     }
     @Override public void onBackPressed() { handleBack(); }
-    @Override protected void onPause() { if (tts != null) tts.stop(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (updater != null) updater.resume(); refreshVoiceAfterSetup(); }
+    private void openConversation(String setup) {
+        if (conversationOpen || isFinishing() || isDestroyed()) return;
+        if (tts != null) tts.stop();
+        if (conversation != null && conversation.isBusy()) conversation.showAgain();
+        else {
+            if (conversation != null) conversation.dispose();
+            conversation = new ConversationScreen(this, chatgpt, conversations, new ConversationScreen.Hooks() {
+                public void close() { closeConversation(); }
+                public void changed() { emit("kotoba-progress-reload", ""); }
+                public void speak(String text) { speakJapanese(text, 0.85); }
+                public void recognize() { new NativeBridge().recognize(); }
+                public void installVoice() { new NativeBridge().installJapaneseVoice(); }
+            }, setup);
+        }
+        conversationOpen = true; web.setVisibility(View.GONE);
+        root.addView(conversation, new FrameLayout.LayoutParams(-1, -1));
+    }
+    private void closeConversation() {
+        if (!conversationOpen) return;
+        conversation.hide(); root.removeView(conversation); conversationOpen = false;
+        if (tts != null) tts.stop();
+        ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+            .hideSoftInputFromWindow(root.getWindowToken(), 0);
+        web.setVisibility(View.VISIBLE); emit("kotoba-progress-reload", "");
+    }
+    @Override protected void onSaveInstanceState(Bundle out) {
+        if (conversationOpen) conversation.save();
+        out.putBoolean("conversationOpen", conversationOpen); super.onSaveInstanceState(out);
+    }
+    @Override protected void onPause() { if (tts != null) tts.stop(); if (conversationOpen) conversation.pause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (updater != null) updater.resume(); if (conversationOpen) conversation.resume(); refreshVoiceAfterSetup(); }
     @Override protected void onDestroy() {
         speechGeneration++;
+        if (conversation != null) conversation.dispose();
         if (chatgpt != null) chatgpt.close();
         if (updater != null) updater.close();
         if (tts != null) { tts.stop(); tts.shutdown(); }
@@ -295,10 +334,16 @@ public final class MainActivity extends Activity {
             } catch (Exception e) { return reply(false, "학습 기록을 읽지 못했습니다. 기존 데이터는 지우지 않았습니다."); }
         }
         @JavascriptInterface public String saveProgress(String state) {
-            try { progress.save(state); return reply(true, null); }
+            try { synchronized (progress) { progress.save(conversations.mergeLearning(state)); } return reply(true, null); }
             catch (Exception e) { return reply(false, "저장에 실패했습니다. 기기의 여유 공간을 확인하고 백업하세요."); }
         }
+        @JavascriptInterface public String restoreProgress(String state) {
+            if (conversation != null && conversation.isBusy()) return reply(false, "회화 응답을 받은 뒤 백업을 복원해 주세요.");
+            try { progress.save(new JSONObject(state).put("conversations", ConversationState.history(new JSONObject(state).optJSONArray("conversations"))).toString()); return reply(true, null); }
+            catch (Exception e) { return reply(false, "복원하지 못했습니다. 기존 기록을 유지합니다."); }
+        }
         @JavascriptInterface public String resetProgress(String state) {
+            if (conversation != null && conversation.isBusy()) return reply(false, "회화 응답을 받은 뒤 기록을 초기화해 주세요.");
             try { progress.reset(state); return reply(true, null); }
             catch (Exception e) { return reply(false, "초기화하지 못했습니다. 기존 기록을 유지합니다."); }
         }
@@ -313,9 +358,13 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void connectChatGpt() { chatgpt.accountDialog(); }
         @JavascriptInterface public void chooseChatGptModel() { chatgpt.chooseModel(); }
         @JavascriptInterface public void requestAiQuiz(String lesson) { chatgpt.generate(lesson); }
+        @JavascriptInterface public void openConversation(String setup) {
+            if (setup == null || setup.length() > 4000) return;
+            runOnUiThread(() -> MainActivity.this.openConversation(setup));
+        }
         @JavascriptInterface public void updateSettings() { updater.settings(); }
         @JavascriptInterface public void exportBackup(String state) {
-            try { ProgressDatabase.validate(state); pendingExport = state; }
+            try { synchronized (progress) { pendingExport = conversations.mergeLearning(state); ProgressDatabase.validate(pendingExport); } }
             catch (Exception e) { showMessage("백업할 기록을 확인하지 못했습니다."); return; }
             runOnUiThread(() -> {
                 Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -372,7 +421,10 @@ public final class MainActivity extends Activity {
         if (resultCode != RESULT_OK || data == null) return;
         if (requestCode == RECOGNIZE) {
             ArrayList<String> words = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
-            if (words != null && !words.isEmpty()) emit("kotoba-speech", words.get(0));
+            if (words != null && !words.isEmpty()) {
+                if (conversationOpen) conversation.recognized(words.get(0));
+                else emit("kotoba-speech", words.get(0));
+            }
             return;
         }
         Uri uri = data.getData();

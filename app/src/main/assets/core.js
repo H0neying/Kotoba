@@ -1,7 +1,8 @@
 import {KANJI_VISIBILITY,validateAiQuestions} from './learning.js';
+import {validateConversations} from './conversation.js';
 export const LEVELS = ['입문','N5','N4','N3','N2','N1'];
 export const DAY = 86400000;
-export const freshState = () => ({schema:1,started:false,level:'입문',minutes:10,xp:0,completed:{},reviews:{},kanji:{},sessions:[],diagnosis:null,speechRate:0.85,showKana:false,practiceMode:'local',showKoreanForm:true,showKoreanMeaning:true,showKoreanReading:true,showJapaneseOn:true,showJapaneseKun:true,aiQuizzes:[]});
+export const freshState = () => ({schema:1,started:false,level:'입문',minutes:10,xp:0,completed:{},reviews:{},kanji:{},sessions:[],diagnosis:null,speechRate:0.85,showKana:false,practiceMode:'local',showKoreanForm:true,showKoreanMeaning:true,showKoreanReading:true,showJapaneseOn:true,showJapaneseKun:true,aiQuizzes:[],conversations:[]});
 export function localDay(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
 export function normalize(s){return String(s).normalize('NFKC').replace(/[\s。、！？!?.,]/g,'');}
 export function correct(q,answer){return [q.answer,...(q.accepted||[])].some(x=>normalize(x)===normalize(answer));}
@@ -24,6 +25,7 @@ export function streakDays(sessions,today=new Date()){
 export function validateState(input,lessonIds=new Set(),kanjiChars=new Set()){
  if(!input||input.schema!==1||!LEVELS.includes(input.level)||!Array.isArray(input.sessions)||typeof input.completed!=='object'||!input.completed||typeof input.reviews!=='object'||!input.reviews||typeof input.kanji!=='object'||!input.kanji)throw new Error('지원하는 학습 백업 파일이 아닙니다.');
  const state=freshState();state.started=!!input.started;state.level=input.level;state.minutes=[5,10,15,20,30].includes(input.minutes)?input.minutes:10;
+ state.conversations=validateConversations(input.conversations);
  state.practiceMode=input.practiceMode==='chatgpt'?'chatgpt':'local';
  for(const key of KANJI_VISIBILITY)state[key]=input[key]!==false;
  if(Array.isArray(input.aiQuizzes))for(const quiz of input.aiQuizzes.slice(-10)){

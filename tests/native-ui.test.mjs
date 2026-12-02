@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-test('All 60 lessons, placement, native save, import confirmation, export and ChatGPT handoff work in a DOM adapter',async()=>{
+test('All 60 lessons, placement, native save, import confirmation, export and native conversation entry work in a DOM adapter',async()=>{
   const curriculum=JSON.parse(fs.readFileSync('app/src/main/assets/curriculum.json'));
   const kanji=JSON.parse(fs.readFileSync('app/src/main/assets/kanji.json'));
   const elements=new Map(),handlers={},windowHandlers={},calls={};let stored=null;
@@ -11,12 +11,13 @@ test('All 60 lessons, placement, native save, import confirmation, export and Ch
   globalThis.KotobaNative={
     loadProgress:()=>JSON.stringify({ok:true,state:stored}),saveProgress:s=>{stored=JSON.parse(s);return '{"ok":true}';},
     resetProgress:s=>{stored=JSON.parse(s);return '{"ok":true}';},
+    restoreProgress:s=>{stored=JSON.parse(s);return '{"ok":true}';},
     ready:()=>calls.ready=true,stopSpeaking(){},speak:t=>calls.spoken=t,recognize:()=>calls.recognize=true,
     copyText:t=>calls.copied=t,openLink:u=>calls.link=u,voiceSettings(){},
     exportBackup:s=>calls.exported=JSON.parse(s),importBackup:()=>calls.import=true,
     connectChatGpt:()=>calls.connected=true,chooseChatGptModel:()=>calls.models=true,
     requestAiQuiz:s=>calls.aiRequest=JSON.parse(s),updateSettings:()=>calls.updates=true,
-    installJapaneseVoice:()=>calls.voiceInstall=true
+    installJapaneseVoice:()=>calls.voiceInstall=true,openConversation:s=>calls.conversation=s
   };
   Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw new Error('Browser storage must not be used');}});
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{}});
@@ -49,7 +50,12 @@ test('All 60 lessons, placement, native save, import confirmation, export and Ch
     element('#restore-slot').child.onclick();assert.equal(stored.xp,1234);
     windowHandlers['kotoba-import']({detail:'{"schema":500}'});assert.equal(stored.xp,1234);assert.match(element('#toast').textContent,/기존 기록은 유지/);
     await click('practice-mode',{value:'chatgpt'});assert.equal(stored.practiceMode,'chatgpt');
-    await click('lesson',{id:curriculum.lessons[0].id});await click('chatgpt-companion');await click('copy-prompt');assert.match(calls.copied,/日本語|일본어/);
+    await click('conversation');assert.equal(calls.conversation,'');
+    await click('lesson',{id:curriculum.lessons[0].id});await click('chatgpt-companion');
+    const setup=JSON.parse(calls.conversation);assert.equal(setup.level,curriculum.lessons[0].level);assert.equal(setup.scene,curriculum.lessons[0].roleplay.scene);assert.match(setup.guide,/배운 표현/);
+    assert.match(element('#overlay').innerHTML,/말하기 연습 완료/);
+    stored.conversations=[{id:'native-session',level:'N5',scene:'카페',guide:'짧게',at:1,updatedAt:2,draft:'注文',showTranslation:true,autoSpeak:false,messages:[{role:'assistant',text:'何にしますか。',translation:'무엇으로 하시겠어요?',feedback:'',hint:'コーヒーを…'}]}];
+    await windowHandlers['kotoba-progress-reload']({detail:''});await click('export');assert.equal(calls.exported.conversations[0].draft,'注文');
     await click('speak',{value:'こんにちは'});assert.equal(calls.spoken,'こんにちは');
     await click('record');assert(calls.recognize);
     await click('kanji-detail',{value:'国'});assert.match(element('#overlay').innerHTML,/國/);

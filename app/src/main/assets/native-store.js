@@ -22,11 +22,12 @@ export class NativeStore {
   commit(state,reset=false) {
     const candidate=this.validate(state);
     try {
-      this.readReply(reset?this.bridge.resetProgress(JSON.stringify(candidate)):this.bridge.saveProgress(JSON.stringify(candidate)));
+      this.readReply(reset==='restore'?this.bridge.restoreProgress(JSON.stringify(candidate)):reset?this.bridge.resetProgress(JSON.stringify(candidate)):this.bridge.saveProgress(JSON.stringify(candidate)));
       this.current=candidate; this.statusValue='native'; this.onStatus('native');
     } catch(error) { this.statusValue='storage-error'; this.onStatus('storage-error'); throw error; }
   }
   save(state) { this.commit(state); }
   reset(state) { this.commit(state,true); }
+  restore(state) { this.commit(state,'restore'); }
   async flush() {} // Saves already committed synchronously before UI success is displayed.
 }

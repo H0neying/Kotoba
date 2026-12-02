@@ -22,6 +22,7 @@ import javax.net.ssl.HttpsURLConnection;
 /** Official public-client ChatGPT plan usage; no app-wide key or embedded sign-in WebView. */
 final class ChatGptClient {
     interface Events { void send(String name, String value); }
+    interface ConversationReply { void completed(JSONObject message, String error); }
     private static final String AUTH = AuthProtocol.ISSUER + "/api/accounts/";
     private final Activity activity;
     private final Events events;
@@ -220,9 +221,9 @@ final class ChatGptClient {
                 if (models.length() == 0) throw new java.io.IOException("이 계정에서 사용할 모델이 없습니다.");
                 String[] names = new String[models.length()];
                 for (int i = 0; i < names.length; i++) names[i] = models.getJSONObject(i).getString("display_name");
-                ui(() -> new AlertDialog.Builder(activity).setTitle("GPT 퀴즈 모델")
+                ui(() -> new AlertDialog.Builder(activity).setTitle("ChatGPT 모델 · 퀴즈와 회화")
                     .setItems(names, (d, index) -> work.execute(() -> {
-                        try { profile.put("model", models.getJSONObject(index).getString("slug")); storage.save(accounts); message("퀴즈 모델을 선택했습니다."); }
+                        try { profile.put("model", models.getJSONObject(index).getString("slug")); storage.save(accounts); message("퀴즈와 회화에 사용할 모델을 선택했습니다."); }
                         catch (Exception error) { message("모델을 저장하지 못했습니다."); }
                     })).setNegativeButton("닫기", null).show());
             } catch (Exception error) { message(error.getMessage()); }
@@ -235,6 +236,33 @@ final class ChatGptClient {
             if ("list".equals(model.optString("visibility")) && !model.optString("slug").isEmpty()) visible.put(model);
         }
         return visible;
+    }
+    void converse(JSONObject session, ConversationReply callback) {
+        final JSONObject request;
+        try { request = ConversationState.request(session); }
+        catch (Exception error) { ui(() -> callback.completed(null, error.getMessage())); return; }
+        if (!generating.compareAndSet(false, true)) {
+            ui(() -> callback.completed(null, "다른 GPT 요청을 처리 중입니다. 완료된 뒤 다시 시도해 주세요.")); return;
+        }
+        work.execute(() -> {
+            JSONObject result = null; String failure = null;
+            try {
+                JSONObject profile = active();
+                if (profile == null) throw new java.io.IOException("상단의 계정·설정에서 내 ChatGPT 계정을 먼저 연결해 주세요.");
+                String bearer = tokens(profile).getString("access_token");
+                JSONArray models = visibleModels(Net.json(AuthProtocol.RESOURCE + "/models", bearer, null, false));
+                if (models.length() == 0) throw new java.io.IOException("이 계정에서 사용할 모델이 없습니다.");
+                String model = models.getJSONObject(0).getString("slug"), selected = profile.optString("model");
+                for (int i = 0; i < models.length(); i++) if (selected.equals(models.getJSONObject(i).getString("slug"))) model = selected;
+                result = ConversationState.assistant(response(bearer, request.put("model", model)));
+            } catch (Exception error) {
+                // HTTP errors are curated by Net/response; never surface raw response bodies or tokens.
+                failure = error instanceof java.io.IOException || error instanceof IllegalArgumentException
+                    ? error.getMessage() : "회화 응답을 받지 못했습니다. 연결을 확인하고 다시 시도해 주세요.";
+            } finally { generating.set(false); }
+            JSONObject reply = result; String error = failure;
+            ui(() -> callback.completed(reply, error));
+        });
     }
     void generate(String lessonText) {
         if (lessonText == null || lessonText.length() > 20000) return;
@@ -271,21 +299,7 @@ final class ChatGptClient {
                 ? "ChatGPT 사용 한도에 도달했습니다. 기본 문제로 계속 학습하세요."
                 : "GPT 요청을 완료하지 못했습니다 (" + status + "). 계정 연결과 사용 권한을 확인하세요.");
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
-                String line; int count = 0; StringBuilder text = new StringBuilder(), event = new StringBuilder(); boolean completed = false;
-                while ((line = reader.readLine()) != null) {
-                    if ((count += line.length()) > 2 * 1024 * 1024) throw new java.io.IOException("GPT 응답이 너무 큽니다.");
-                    if (line.startsWith("data:")) event.append(line.substring(5).trim());
-                    if (!line.isEmpty() || event.length() == 0) continue;
-                    String data = event.toString(); event.setLength(0);
-                    if ("[DONE]".equals(data)) break;
-                    JSONObject value = new JSONObject(data); String type = value.optString("type");
-                    if ("response.output_text.delta".equals(type)) text.append(value.optString("delta"));
-                    if ("response.completed".equals(type)) completed = true;
-                    if ("response.failed".equals(type) || "response.incomplete".equals(type) || "error".equals(type))
-                        throw new java.io.IOException("GPT 생성을 완료하지 못했습니다. 사용 한도와 연결을 확인하세요. 기본 문제는 계속 학습할 수 있습니다.");
-                }
-                if (!completed || text.length() == 0) throw new java.io.IOException("GPT 응답이 중단됐습니다. 완료된 문제만 사용할 수 있습니다.");
-                return text.toString();
+                return ResponseStream.read(reader);
             }
         } finally { connection.disconnect(); }
     }

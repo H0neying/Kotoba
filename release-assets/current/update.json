@@ -1,9 +1,9 @@
 {
-  "versionCode": 3,
-  "versionName": "1.1.1",
+  "versionCode": 4,
+  "versionName": "1.2.0",
   "applicationId": "app.kotobapath.offline.debug",
-  "apkUrl": "https://github.com/H0neying/Kotoba/releases/download/v1.1.1/kotoba.apk",
-  "size": 1269868,
-  "sha256": "64402e1d97e4355132fbc0785655eac9e7f02eff0680794343608b8356e5dabb",
-  "notes": "Kotoba 1.1.1\n\n- 상용한자 2,136자의 한국어 뜻·한자음과 한국 대응 자형 추가\n- 한국 한자, 한국 뜻·음, 일본 음독·훈독의 터치 ON/OFF 및 설정 저장\n- 기본 문제 192개에서 1,152개로 확대, 기존 복습 문제 순서 유지\n- 각자의 ChatGPT 계정 연결 및 앱 내 추가 퀴즈 생성·풀이·저장\n- 로그인 없는 기본 학습 유지\n- GitHub 업데이트 자동 확인, APK 해시·패키지·서명 검증 및 Android 설치 확인\n- SQLite 학습 저장, JSON 백업·복원과 기존 앱 서명 유지\n\n계정 로그인·설치·문서 선택기는 실제 휴대폰에서 최종 확인이 필요합니다.\n\n- 일본어 오프라인 음성 미설치 감지, 엔진 설치 화면·Android 설정 안내, 복귀 후 재확인\n\n1.1.1 변경\n- 앱 표시 이름을 Kotoba로 변경했습니다.\n- 공식 배포 저장소 H0neying/Kotoba를 연결했습니다.\n- 기존 앱 ID·서명·SQLite 저장과 백업 호환을 유지했습니다.\n"
+  "apkUrl": "https://github.com/H0neying/Kotoba/releases/download/v1.2.0/kotoba.apk",
+  "size": 1285700,
+  "sha256": "e392b9f04cd32f48ea0331d90e9f4c031b7d7fbccfdf8269f73625240f6a7c3c",
+  "notes": "Kotoba 1.2.0 · 앱 안에서 내 ChatGPT로 회화 연습\n\n- 홈과 수업에 Android 네이티브 회화 화면 추가\n- 상황·연습 단계·직접 입력하는 회화 규칙 선택\n- 내 ChatGPT 계정과 선택 모델로 대화, 한국어 해석 ON/OFF·핵심 교정·답변 힌트\n- 음성 인식 후 확인·수정하여 전송, 일본어 듣기·자동 듣기\n- 최근 10개 대화와 작성 중 문장을 기존 SQLite와 JSON 백업·복원에 저장\n- 연결 실패·한도 초과·중단된 응답에서 재요청과 내 답변 수정 지원\n- 기존 오프라인 학습·한자·퀴즈·음성 설치 안내·앱 업데이트 유지\n\n기존 앱을 삭제하지 않고 업데이트 설치하세요. 패키지·서명·학습 기록을 유지합니다.\nChatGPT의 기존 채팅·메모리·맞춤 GPT는 자동으로 가져오지 않습니다. 기존 규칙은 앱의 ‘원하는 연습 규칙’에 입력할 수 있습니다.\n회화는 지원 계정·사용 권한·인터넷 연결이 필요하며 계정 한도가 적용됩니다. 말하기·듣기는 Android 음성 기능을 사용합니다.\nAPK 빌드·자동 검사와 별도로 실제 계정 회화, 휴대폰 음성 인식·재생은 기기에서 최종 확인이 필요합니다.\r\n"
 }

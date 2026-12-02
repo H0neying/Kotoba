@@ -44,4 +44,16 @@ public final class ProgressDatabaseTest extends AndroidTestCase {
             assertTrue(result.moveToFirst()); assertEquals(1, result.getInt(0));
         }
     }
+    public void testNativeConversationSurvivesLearningSaveReopenAndBackupRestore() throws Exception {
+        database.save(state(30)); ConversationStore conversations = new ConversationStore(database);
+        JSONObject session = ConversationState.create("카페", "N5", "짧게", 1).put("draft", "コーヒー");
+        conversations.save(session);
+        synchronized (database) { database.save(conversations.mergeLearning(state(60))); }
+        assertEquals(60, new JSONObject(database.load()).getInt("xp"));
+        String backup = database.load(); database.close(); database = new ProgressDatabase(getContext(), NAME);
+        conversations = new ConversationStore(database); assertEquals("コーヒー", conversations.load().getJSONObject(0).getString("draft"));
+        conversations.remove(session.getString("id")); assertEquals(0, conversations.load().length());
+        database.save(backup); assertEquals(1, conversations.load().length());
+        database.reset(state(0)); assertEquals(0, conversations.load().length());
+    }
 }
