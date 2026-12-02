@@ -1,0 +1,110 @@
+# Kotoba for Android
+
+한국어 사용자를 위한 일본어 학습 앱. Android 8.0 이상을 지원하며 기본 학습은 로그인·인터넷 없이 동작합니다.
+
+## 1.1.1 추가 기능
+
+- 상용한자 2,136자 전체의 한국어 뜻·한자음과 한국 대응 자형.
+- 国 → 國, 学 → 學, 読 → 讀처럼 비교하고 弁 → 辨·辯·瓣 등 복수 대응자도 표시합니다.
+- 한국 한자 / 한국 뜻 / 한국 음 / 일본 음독 / 일본 훈독의 터치 ON/OFF. 설정은 SQLite·JSON 백업에 포함합니다.
+- 기본 문제 192개 → 1,152개. 기존 문제 순서를 보존해 이전 복습 ID를 유지했습니다.
+- 각자의 ChatGPT 계정 연결과 모델 선택, 앱 내 GPT 퀴즈 생성·풀이·최근 10개 저장.
+- GitHub 새 버전 자동 확인, APK 무결성·패키지·버전·서명 검증 후 Android 설치 안내.
+
+60개 핵심 수업과 24개 진단 문항을 제공합니다. 공식 JLPT 종합 교재 또는 합격 판정은 아닙니다.
+
+## 일본어 음성 설치
+
+일본어 오프라인 음성이 없으면 듣기에서 설치 안내를 표시합니다. 음성 엔진의 ACTION_INSTALL_TTS_DATA 화면을 열고 지원하지 않으면 Android TTS 설정으로 안내합니다. 돌아오면 엔진을 다시 초기화하고 음성이 설치됐으면 요청했던 문장을 다시 재생합니다. 설정에도 설치·확인 버튼이 있습니다. 실제 다운로드는 사용자가 시스템 화면에서 승인합니다.
+
+## ChatGPT 계정과 기본 학습
+
+기본 문제·한자·복습·음성 읽기·저장·백업은 로그인 없이 사용합니다. ChatGPT 생성 기능만 계정의 지원 요금제와 사용 권한이 필요합니다. 권한 거절·접속 실패·사용 한도 초과가 기본 학습을 막지 않습니다.
+
+설정의 **Continue with ChatGPT · 계정 관리**에서 시스템 브라우저로 로그인하고 사용 권한을 승인합니다. 앱에 비밀번호나 API 키를 입력하지 않습니다. 계정 추가·선택·해제를 지원하며 계정 변경으로 기기 학습 기록을 지우지 않습니다.
+
+공식 [Sign in with ChatGPT](https://developers.openai.com/siwc/quickstart) 공개 클라이언트 흐름입니다. 공개 소스·로컬 개인 프로젝트와 지원 계정의 조건은 공식 안내를 확인하세요.
+
+- PKCE S256, 일회용 state·nonce, loopback 콜백과 동적 등록.
+- OpenAI JWKS로 ID 토큰 서명·발급자·대상·만료·nonce 검증.
+- 로그인 정보는 Android Keystore로 암호화해 비백업 저장소에 보관. WebView·학습 백업에 전달하지 않음.
+- 계정별 모델 조회와 공식 Responses API의 store:false, stream:true 사용. 완료되지 않은 응답은 문제로 사용하지 않음.
+- 생성 버튼을 누를 때 선택한 수업 내용만 전송. 전체 학습 기록은 전송하지 않음.
+- GPT 문제의 형식·보기·정답을 검사하지만 생성 내용에는 오류가 있을 수 있음.
+- 브라우저 로그인 동안만 전경 서비스를 사용하고 완료·취소·시간 초과 후 종료.
+
+## SQLite와 백업
+
+learning-progress.db는 앱 내부 SQLite이며 캐시가 아닙니다. 저장 트랜잭션이 완료된 뒤 성공을 알리고 최근 5개 스냅샷을 유지합니다. 기존 데이터베이스 스키마·버전은 변경하지 않았습니다.
+
+문서 선택기로 JSON 백업을 저장·복원하고 이전 1.0 백업도 지원합니다. 복원은 미리보기와 확인 후 수행합니다. ChatGPT 로그인 정보와 업데이트 설정은 학습 백업에 포함하지 않습니다. 앱 삭제·데이터 초기화 전에는 먼저 백업하세요. 자동 클라우드 백업은 비활성화돼 있습니다.
+
+학습 WebView는 허용된 번들 파일만 로컬 HTTPS 출처에서 읽으며 브라우저 저장소·파일 접근·외부 네트워크 콘텐츠를 허용하지 않습니다. 인터넷 권한은 네이티브 ChatGPT 연결과 GitHub 업데이트에 사용합니다.
+
+## Windows 빌드·테스트
+
+고정 도구: JDK 17–23(21 권장), AGP 8.9.2, Gradle 8.11.1, SDK 35, Build-Tools 35.0.0, Java 17 소스, AndroidX WebKit 1.12.1.
+
+프로젝트 옆 .tools/jdk와 .tools/android-sdk를 인식합니다. 다른 PC에서는 해당 도구를 설치하거나 JAVA_HOME·ANDROID_HOME을 설정합니다. Gradle wrapper와 배포본은 고정 SHA-256으로 확인합니다.
+
+~~~powershell
+.\BUILD-APK.cmd
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows.ps1 -Task Verify -NoOpen
+node --test tests/*.test.mjs
+# 개발 기기 한 대를 연결한 뒤 실제 SQLite 테스트
+.\TEST-DEVICE.cmd
+~~~
+
+APK: app/build/outputs/apk/distribution/app-distribution.apk
+콘텐츠 재생성: node scripts/expand-content.mjs (Node.js 22 이상)
+원본 수업·한국어 자료: scripts/data
+
+## 서명·자동 업데이트·게시
+
+version.properties에서 versionCode를 매번 증가시키고 versionName을 변경합니다.
+
+distribution 빌드는 원래 1.0 앱의 app.kotobapath.offline.debug ID와 로컬 서명 키를 유지하면서 WebView 개발자 디버깅을 끕니다. 기본 서명 파일은 Windows 사용자 폴더의 .android/debug.keystore입니다. 이 키를 잃거나 바꾸면 기존 설치 위로 업데이트할 수 없으므로 별도로 안전하게 보관하세요.
+
+앱 실행 시 하루 한 번 확인하며 수동 확인·자동 확인 해제·저장소 변경을 지원합니다. 앱이 닫힌 동안의 검사나 무인 설치는 구현하지 않았습니다.
+
+1. 공개 GitHub Releases의 releases/latest/download/update.json 조회.
+2. 더 높은 versionCode를 발견하면 안내.
+3. 동의 후 다운로드하여 크기·SHA-256·패키지·버전·현재 앱과 같은 서명 검증.
+4. Android 설치 출처 허용과 최종 설치 확인 후 업데이트.
+
+공식 공개 저장소는 https://github.com/H0neying/Kotoba 입니다. 앱은 이 저장소의 최신 Release를 조회합니다. 1.1.0에 예전 주소를 직접 저장했던 경우에는 1.1.1 설치 시 공식 주소로 전환하며, 다른 사용자 지정 주소는 유지합니다.
+
+공개 저장소를 만들고 공식 GitHub CLI에 로그인한 뒤 PC에서 게시할 수 있습니다. Node.js 22 이상이 필요합니다.
+
+~~~powershell
+.\PUBLISH-UPDATE.cmd GitHubAccount/kotoba-path
+~~~
+
+검사·빌드를 통과한 APK·update.json·SHA256SUMS를 Release에 올립니다. 서명 개인 키와 휴대폰 학습 기록은 업로드하지 않습니다. 기존 Release는 덮어쓰지 않으므로 버전을 올려 게시합니다.
+
+### 서명한 APK 자동 게시
+
+.github/workflows/publish-prebuilt.yml은 main에 release-assets/current 묶음을 반영하면 자동 실행됩니다. APK 해시·버전·저장소, 기본 학습 테스트, Android 소스 빌드·lint·JVM 테스트, 기존 서명과 Kotoba 앱 이름을 확인한 뒤 GitHub Release를 게시합니다. 서명 개인 키는 PC에만 보관하고 이미 서명한 APK만 GitHub에 올립니다. 서버에서 확인용으로 빌드한 APK는 게시하지 않습니다.
+
+새 버전에서는 version.properties를 올려 로컬 빌드·검사를 실행한 뒤 다음으로 게시 묶음을 준비합니다.
+
+~~~powershell
+node scripts/create-update.mjs H0neying/Kotoba app/build/outputs/apk/distribution/app-distribution.apk release-assets/current
+node scripts/verify-release.mjs H0neying/Kotoba
+~~~
+
+소스 변경과 release-assets/current를 함께 main에 반영하면 게시가 시작됩니다. 이미 공개한 버전은 교체하지 않습니다.
+
+.github/workflows/release.yml은 별도 수동 실행용입니다. GitHub에서 직접 서명 빌드할 때만 KOTOBA_KEYSTORE_BASE64, KOTOBA_STORE_PASSWORD, KOTOBA_KEY_ALIAS, KOTOBA_KEY_PASSWORD를 비공개 Actions secrets에 등록해야 합니다. 현재 기본 게시 방식은 이 비밀 설정을 요구하지 않습니다.
+
+## 검증 범위
+
+2026-12-02 Windows에서 JavaScript 테스트 23개, JVM 테스트 5개, APK 빌드·Android lint·SQLite 기기 테스트 APK 컴파일을 통과했습니다. 검사 보고서는 app/build/reports/lint-results-distribution.html에 있습니다.
+
+실제 SQLite 테스트 4개는 연결 기기가 없어 실행하지 못했습니다. 실제 ChatGPT 로그인·승인·생성, 문서 선택기, 1.0→1.1 설치와 GitHub 다운로드·설치는 휴대폰에서 확인해야 합니다. 해당 항목을 통과한 것으로 간주하지 않습니다. DEVICE-TEST.md에 절차가 있습니다.
+
+## 데이터 출처
+
+일본 상용한자·음훈은 kanji.json의 기존 문화청 출처를 유지합니다. 한국어 뜻·음은 libhangul(BSD 3-Clause), 자형 대응은 OpenCC(Apache 2.0)와 Unihan(Unicode 3.0)을 사용했습니다. 일부 일본 국자의 한국어 뜻풀이는 별도 편집했습니다.
+
+원본 URL·해시·이용 고지는 scripts/data/korean-hanja.json과 앱 설정의 **한국 한자 데이터 출처·라이선스**에 포함합니다. 복수 대응자는 단어 문맥에 따라 구별해야 합니다.
