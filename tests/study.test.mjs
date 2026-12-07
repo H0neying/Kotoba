@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {buildStudySession,questionSkill,rubyHtml,rubyParts,annotateJapanese,lessonPairs} from '../app/src/main/assets/study.js';
+import {buildStudySession,questionSkill,rubyHtml,rubyParts,annotateJapanese,lessonPairs,correctStudyAnswer} from '../app/src/main/assets/study.js';
 import {freshState,validateState} from '../app/src/main/assets/core.js';
 const lessons=JSON.parse(fs.readFileSync('app/src/main/assets/curriculum.json')).lessons;
 test('Every lesson produces ten unique mixed questions without changing stored review indexes',()=>{
@@ -43,4 +43,19 @@ test('Furigana OFF hides readings, escapes content and does not guess unrelated 
 test('Furigana preference survives backup and older backups acquire a visible default',()=>{
   assert.equal(freshState().showFurigana,true);assert.equal(validateState({...freshState(),showFurigana:false}).showFurigana,false);
   const old=freshState();delete old.showFurigana;assert.equal(validateState(old).showFurigana,true);
+});
+test('Written examples accept provided hiragana or mixed kanji readings without changing question IDs',()=>{
+  for(const lesson of lessons){const question=lesson.quiz.find(q=>q.type==='order'),before=JSON.stringify(question);
+    assert(correctStudyAnswer(question,question.answer,lesson),lesson.id);
+    assert(correctStudyAnswer(question,lesson.example.kana,lesson),lesson.id);
+    const mixed=rubyParts(lesson.example.jp,lesson.example.kana).map((p,i)=>i%2===0?p.reading||p.text:p.text).join('');
+    assert(correctStudyAnswer(question,mixed,lesson),lesson.id+mixed);
+    assert.equal(JSON.stringify(question),before);
+  }
+});
+test('Writing accepts punctuation spacing but rejects the wrong tense and extra or missing words',()=>{
+  const lesson=lessons[0],question=lesson.quiz[2];
+  assert(correctStudyAnswer(question,'がくせい です',lesson));
+  for(const wrong of ['がくせいでした。','がくせい。','がくせいではありません。','がくせいです。です。',''])assert(!correctStudyAnswer(question,wrong,lesson),wrong);
+  assert(!correctStudyAnswer(lesson.quiz[0],'がくせいです',lesson),'Choice questions must keep their original grading');
 });

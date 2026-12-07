@@ -37,18 +37,25 @@ final class GeminiClient {
             EditText key = new EditText(activity); key.setHint("Gemini API 키 · 기존 키는 표시하지 않음");
             key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD); key.setSingleLine(true); key.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS); form.addView(key);
             ScrollView scroll = new ScrollView(activity); scroll.addView(form);
+            TextView status = new TextView(activity); form.addView(status);
             AlertDialog dialog = new AlertDialog.Builder(activity).setTitle("Gemini 무료 API 연결").setView(scroll)
-                .setPositiveButton("키 확인 후 저장", null).setNeutralButton("무료 키 만들기", (d,w) -> openStudio())
+                .setPositiveButton("키 확인 후 저장", null).setNeutralButton("무료 키 만들기", null)
                 .setNegativeButton("닫기", null).create();
-            dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                String candidate = key.getText().toString().trim();
-                if (!GeminiProtocol.validKey(candidate)) { key.setError("API 키의 형식을 확인해 주세요."); return; }
+            dialog.setOnShowListener(d -> {
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> openStudio());
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String candidate = GeminiProtocol.normalizeKey(key.getText().toString());
+                if (!GeminiProtocol.isHeaderSafeKey(candidate)) { key.setError("AI Studio에서 실제 API 키 값만 복사해 주세요. 빈 값·파일·URL은 등록할 수 없습니다."); return; }
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+                key.setEnabled(false); status.setText("Google에서 키와 모델 사용 권한을 확인하고 있습니다…");
                 work.execute(() -> {
                     try { request(candidate, null); storage.save(new JSONObject().put("key", candidate)); ui(() -> { key.setText(""); dialog.dismiss(); message("Gemini 키를 확인하고 저장했습니다. 새 연습에서 Gemini를 선택하세요."); }); }
-                    catch (Exception error) { ui(() -> { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true); key.setError(error.getMessage()); }); }
+                    catch (Exception error) { ui(() -> { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true); key.setEnabled(true);
+                        String failure = error instanceof java.io.IOException ? error.getMessage() : "키 확인 또는 보관에 실패했습니다. 인터넷과 기기 저장소를 확인해 주세요.";
+                        status.setText(failure); key.setError("키를 저장하지 않았습니다. 아래 안내를 확인해 주세요."); }); }
                 });
-            }));
+                });
+            });
             dialog.show(); if (dialog.getWindow() != null) dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         });
     }
@@ -79,8 +86,8 @@ final class GeminiClient {
         work.execute(() -> {
             JSONObject reply = null; String failure = null;
             try {
-                String key = storage.load().optString("key");
-                if (!GeminiProtocol.validKey(key)) throw new java.io.IOException("계정·설정 → Gemini API 키 연결에서 본인 키를 먼저 등록해 주세요.");
+                String key = GeminiProtocol.normalizeKey(storage.load().optString("key"));
+                if (!GeminiProtocol.isHeaderSafeKey(key)) throw new java.io.IOException("계정·설정 → Gemini API 키 연결에서 본인 키를 먼저 등록해 주세요.");
                 reply = GeminiProtocol.reply(request(key, body));
             } catch (Exception e) { failure = e instanceof java.io.IOException ? e.getMessage() : "Gemini 연결을 확인하지 못했습니다. API 키 설정과 인터넷을 확인하세요."; }
             finally { busy.set(false); }

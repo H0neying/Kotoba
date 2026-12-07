@@ -36,16 +36,28 @@ test('All 60 lessons, placement, native save, import confirmation, export and na
       await click('game-start');
       for(let step=0;step<10;step++){
         const id=element('#overlay').innerHTML.match(/data-question-id="([a-z0-9]+):(\d+)"/);assert(id,lesson.id+' question '+step);
-        const q=curriculum.lessons.find(l=>l.id===id[1]).quiz[Number(id[2])];
+        const owner=curriculum.lessons.find(l=>l.id===id[1]),q=owner.quiz[Number(id[2])];
         if(/읽기를 고르세요/.test(q.prompt))assert.doesNotMatch(element('#overlay').innerHTML,/<rt>/,'A reading question must not reveal its reading before the answer');
         if(lesson.id==='b01'&&step===0){const before=element('#overlay').innerHTML;assert.match(before,/후리가나 ON/);await click('furigana-toggle',{scope:'quiz'});assert.equal(stored.showFurigana,false);assert.match(element('#overlay').innerHTML,/후리가나 OFF/);assert.doesNotMatch(element('#overlay').innerHTML,/<rt>/);await click('furigana-toggle',{scope:'quiz'});assert.match(element('#overlay').innerHTML,new RegExp('data-question-id="'+id[1]+':'+id[2]+'"'));}
-        if(q.type==='order'){for(let i=0;i<q.tokens.length;i++)await click('token',{value:String(i)});await click('check-order');}
+        if(q.type==='order'){
+          assert.match(element('#overlay').innerHTML,/textarea id="written-answer" lang="ja"/);assert.doesNotMatch(element('#overlay').innerHTML,/data-action="token"/);
+          element('#written-answer').value=owner.example.kana;
+          for(const fn of handlers.input||[])fn({target:{id:'written-answer',value:owner.example.kana}});
+          if(lesson.id==='b01'){await click('writing-hint');assert.match(element('#overlay').innerHTML,/>がくせいです。<\/textarea>/);await click('furigana-toggle',{scope:'quiz'});assert.match(element('#overlay').innerHTML,/>がくせいです。<\/textarea>/);await click('furigana-toggle',{scope:'quiz'});}
+          await click('check-order');
+          if(lesson.id==='b01'){await click('furigana-toggle',{scope:'quiz'});assert.match(element('#overlay').innerHTML,/정확합니다/);await click('furigana-toggle',{scope:'quiz'});}
+        }
         else await click('answer',{value:q.answer});
         assert.match(element('#overlay').innerHTML,/정확합니다/);await click('game-next');
       }
       await click('finish-lesson-silent');await click('done');
     }
     assert.equal(Object.keys(stored.completed).length,60);assert.equal(stored.xp,1800);
+    stored.reviews={'b01:2':{due:0,interval:1,streak:1,lapses:0,last:0}};await windowHandlers['kotoba-progress-reload']({detail:''});await click('review');
+    assert.match(element('#overlay').innerHTML,/textarea id="written-answer"/);element('#written-answer').value='がくせいです';
+    for(const fn of handlers.input||[])fn({target:{id:'written-answer',value:'がくせいです'}});
+    await click('writing-hint');await click('furigana-toggle',{scope:'review'});assert.match(element('#overlay').innerHTML,/>がくせいです<\/textarea>/);
+    await click('review-check-written');assert.match(element('#overlay').innerHTML,/정확합니다/);assert.equal(stored.reviews['b01:2'].streak,2);await click('review-next');assert.equal(stored.xp,1802);
     await click('diagnose');for(const q of curriculum.diagnostic)await click('diag-answer',{value:q.answer});assert.equal(stored.level,'N1');
     await click('kanji-detail',{value:'𠮟'});await click('kanji-mark',{value:'𠮟',grade:'2'});assert.equal(stored.kanji['𠮟'],2);
     await click('settings');assert.match(element('#overlay').innerHTML,/이 휴대폰에 자동 저장/);assert.doesNotMatch(element('#overlay').innerHTML,/PWA|서버의 OpenAI/);
@@ -53,9 +65,9 @@ test('All 60 lessons, placement, native save, import confirmation, export and na
     await click('kanji-study');assert.match(element('#overlay').innerHTML,/한국식 훈\(뜻\) · 음/);assert.match(element('#overlay').innerHTML,/날/);assert.match(element('#overlay').innerHTML,/일/);
     await click('kanji-toggle',{scope:'study',key:'showKoreanMeaning',value:'日'});assert.match(element('#overlay').innerHTML,/뜻 숨김/);assert.equal(stored.showKoreanMeaning,false);await click('kanji-toggle',{scope:'study',key:'showKoreanMeaning',value:'日'});assert.match(element('#overlay').innerHTML,/날/);
     await click('voice-install');assert(calls.voiceInstall);
-    await click('export');assert.equal(calls.exported.xp,1800);await click('import');assert(calls.import);
+    await click('export');assert.equal(calls.exported.xp,1802);await click('import');assert(calls.import);
     const backup={...structuredClone(stored),xp:1234};windowHandlers['kotoba-import']({detail:JSON.stringify(backup)});
-    assert.equal(stored.xp,1800,'Import must wait for confirmation');assert.match(element('#overlay').innerHTML,/1234/);
+    assert.equal(stored.xp,1802,'Import must wait for confirmation');assert.match(element('#overlay').innerHTML,/1234/);
     element('#restore-slot').child.onclick();assert.equal(stored.xp,1234);
     windowHandlers['kotoba-import']({detail:'{"schema":500}'});assert.equal(stored.xp,1234);assert.match(element('#toast').textContent,/기존 기록은 유지/);
     await click('practice-mode',{value:'chatgpt'});assert.equal(stored.practiceMode,'chatgpt');

@@ -1,3 +1,4 @@
+import {correct,normalize} from './core.js';
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const han=/[\p{Script=Han}々]/u;
 const hiragana=s=>s.normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
@@ -36,7 +37,19 @@ export function lessonPairs(lesson){
   // Only use readings explicitly supplied by the curriculum; do not guess single-kanji readings.
   return pairs.filter(p=>p?.jp&&p?.kana);
 }
-export const SKILL_NAMES={grammar:'문법',listen:'문장 듣기',order:'문장 만들기',meaning:'단어 뜻',expression:'일본어 표현',readingWord:'단어 읽기',listenWord:'단어 듣기',reading:'짧은 독해',dialogue:'상황 회화'};
+export function correctStudyAnswer(question,answer,lesson){
+  if(correct(question,answer))return true;
+  if(question.type!=='order'||!lesson?.example?.kana||normalize(question.answer)!==normalize(lesson.example.jp))return false;
+  const entered=normalize(answer);let positions=new Set([0]);
+  // Match only readings explicitly attached to this example, including mixed kana/kanji spelling.
+  for(const part of rubyParts(lesson.example.jp,lesson.example.kana)){
+    const alternatives=new Set([normalize(part.text),normalize(part.reading||part.text)]),next=new Set();
+    for(const pos of positions)for(const value of alternatives)if(entered.startsWith(value,pos))next.add(pos+value.length);
+    positions=next;if(!positions.size)return false;
+  }
+  return positions.has(entered.length);
+}
+export const SKILL_NAMES={grammar:'문법',listen:'문장 듣기',order:'일본어 직접 쓰기',meaning:'단어 뜻',expression:'일본어 표현',readingWord:'단어 읽기',listenWord:'단어 듣기',reading:'짧은 독해',dialogue:'상황 회화'};
 export function questionSkill(lesson,index){
   const q=lesson.quiz[index];if(q.skill)return q.skill;
   if(index===0)return 'grammar';if(index===1)return 'listen';if(index===2)return 'order';

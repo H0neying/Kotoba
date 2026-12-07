@@ -47,6 +47,24 @@ public final class GeminiProtocolTest {
     }
     @Test public void errorsExplainQuotasAndPolicyWithoutRawServerContent() {
         assertTrue(GeminiProtocol.error(429).contains("한도")); assertTrue(GeminiProtocol.error(403).contains("권한"));
-        assertFalse(GeminiProtocol.validKey("short")); assertFalse(GeminiProtocol.validKey("a\nb")); assertTrue(GeminiProtocol.validKey("synthetic_test_value_1234567890"));
+        assertFalse(GeminiProtocol.isHeaderSafeKey("")); assertFalse(GeminiProtocol.isHeaderSafeKey("a\nb")); assertTrue(GeminiProtocol.isHeaderSafeKey("synthetic_test_value_1234567890"));
+        assertTrue(GeminiProtocol.error(400).contains("HTTP 400"));
+    }
+    @Test public void opaqueKeysAreNotRestrictedToOldLengthOrAlphabet() {
+        String synthetic = "synthetic.not-a-real-key+segment/with=padding:" + "a".repeat(1024);
+        assertTrue(GeminiProtocol.isHeaderSafeKey(synthetic));
+        assertTrue(GeminiProtocol.isHeaderSafeKey("short")); // Only Google may determine credential validity.
+        assertEquals(synthetic, GeminiProtocol.normalizeKey(synthetic));
+    }
+    @Test public void pastedWhitespaceInvisibleMarksAndQuotesAreRemoved() {
+        String synthetic = "synthetic.not_a_real_key/with+padding==";
+        assertEquals(synthetic, GeminiProtocol.normalizeKey(" \ufeff\u201csynthetic.not_a_real_\n\u00a0key/with+padding==\u200b\u201d\u2060 "));
+        assertEquals(synthetic, GeminiProtocol.normalizeKey("'" + synthetic + "'"));
+        assertEquals(synthetic, GeminiProtocol.normalizeKey("X-Goog-Api-Key: \"" + synthetic + "\""));
+    }
+    @Test public void transportControlsAndWrongCredentialContainersAreRejected() {
+        for (String value : new String[]{null, "", "abc\r\nInjected:value", "abc\u0000def", "キー", "{\"private_key\":\"synthetic\"}", "[synthetic]", "-----BEGINPRIVATEKEY-----", "https://example.test/key", "a".repeat(GeminiProtocol.MAX_KEY_LENGTH+1)})
+            assertFalse(GeminiProtocol.isHeaderSafeKey(value));
+        assertTrue(GeminiProtocol.isHeaderSafeKey("a".repeat(GeminiProtocol.MAX_KEY_LENGTH)));
     }
 }
