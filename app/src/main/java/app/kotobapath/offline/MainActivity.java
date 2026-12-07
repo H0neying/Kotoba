@@ -62,6 +62,7 @@ public final class MainActivity extends Activity {
     private GeminiClient gemini;
     private AppUpdater updater;
     private TextToSpeech tts;
+    private JapaneseDictation dictation;
     private boolean speechReady;
     private boolean speechInitialised;
     private boolean awaitingVoiceSetup;
@@ -81,6 +82,7 @@ public final class MainActivity extends Activity {
         chatgpt = new ChatGptClient(this, this::emit);
         gemini = new GeminiClient(this, this::emit);
         updater = new AppUpdater(this, this::emit);
+        dictation = new JapaneseDictation(this, this::openSystemDictation, this::onDictationText);
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(247, 249, 245));
         web = new WebView(this);
@@ -288,7 +290,7 @@ public final class MainActivity extends Activity {
                 public void close() { closeConversation(); }
                 public void changed() { emit("kotoba-progress-reload", ""); }
                 public void speak(String text) { speakJapanese(text, 0.85); }
-                public void recognize() { new NativeBridge().recognize(); }
+                public void recognize() { startDictation(); }
                 public void installVoice() { new NativeBridge().installJapaneseVoice(); }
                 public void basicPractice() { closeConversation(); emit("kotoba-basic-practice", ""); }
             }, setup);
@@ -308,10 +310,16 @@ public final class MainActivity extends Activity {
         if (conversationOpen) conversation.save();
         out.putBoolean("conversationOpen", conversationOpen); super.onSaveInstanceState(out);
     }
-    @Override protected void onPause() { if (tts != null) tts.stop(); if (conversationOpen) conversation.pause(); super.onPause(); }
+    @Override protected void onPause() {
+        dictation.cancel();
+        if (tts != null) tts.stop();
+        if (conversationOpen) conversation.pause();
+        super.onPause();
+    }
     @Override protected void onResume() { super.onResume(); if (updater != null) updater.resume(); if (conversationOpen) conversation.resume(); refreshVoiceAfterSetup(); }
     @Override protected void onDestroy() {
         speechGeneration++;
+        dictation.close();
         if (conversation != null) conversation.dispose();
         if (chatgpt != null) chatgpt.close();
         if (gemini != null) gemini.close();
@@ -407,31 +415,45 @@ public final class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void recognize() {
-            runOnUiThread(() -> {
-                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ja-JP")
-                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "일본어로 말해 주세요.");
-                try { startActivityForResult(intent, RECOGNIZE); }
-                catch (Exception e) { showMessage("음성 인식 앱이 없습니다. 일본어 답변을 직접 입력하세요."); }
-            });
+            runOnUiThread(MainActivity.this::startDictation);
         }
+    }
+
+    private void startDictation() {
+        if (tts != null) tts.stop();
+        dictation.start();
+    }
+    private void openSystemDictation() {
+        Intent intent = JapaneseDictation.intent().putExtra(RecognizerIntent.EXTRA_PROMPT, "일본어로 말해 주세요.");
+        try { startActivityForResult(intent, RECOGNIZE); }
+        catch (android.content.ActivityNotFoundException | SecurityException e) {
+            showMessage("사용할 수 있는 음성 입력 앱이 없습니다. 일본어 답변을 직접 입력하세요.");
+        }
+    }
+    private void onDictationText(String text) {
+        if (conversationOpen) conversation.recognized(text);
+        else emit("kotoba-speech", text);
+    }
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == JapaneseDictation.PERMISSION_REQUEST) dictation.onPermissionResult();
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == INSTALL_VOICE) { refreshVoiceAfterSetup(); return; }
-        if (resultCode != RESULT_OK || data == null) return;
         if (requestCode == RECOGNIZE) {
-            ArrayList<String> words = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
-            if (words != null && !words.isEmpty()) {
-                if (conversationOpen) conversation.recognized(words.get(0));
-                else emit("kotoba-speech", words.get(0));
+            if (resultCode == RESULT_OK && data != null) {
+                ArrayList<String> words = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                if (words != null && !words.isEmpty() && words.get(0) != null && !words.get(0).trim().isEmpty())
+                    onDictationText(words.get(0));
+                else showMessage("일본어 문장을 듣지 못했어요. 다시 말하거나 직접 입력하세요.");
+            } else if (resultCode != RESULT_CANCELED) {
+                showMessage("시스템 음성 입력을 완료하지 못했어요. 마이크 권한과 음성 입력 앱을 확인해 주세요.");
             }
             return;
         }
+        if (resultCode != RESULT_OK || data == null) return;
         Uri uri = data.getData();
         if (uri == null || !"content".equals(uri.getScheme())) return;
         files.execute(() -> {
