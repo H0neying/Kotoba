@@ -17,7 +17,7 @@ test('All 60 lessons, placement, native save, import confirmation, export and na
     exportBackup:s=>calls.exported=JSON.parse(s),importBackup:()=>calls.import=true,
     connectChatGpt:()=>calls.connected=true,chooseChatGptModel:()=>calls.models=true,
     requestAiQuiz:s=>calls.aiRequest=JSON.parse(s),updateSettings:()=>calls.updates=true,
-    installJapaneseVoice:()=>calls.voiceInstall=true,openConversation:s=>calls.conversation=s
+    installJapaneseVoice:()=>calls.voiceInstall=true,openConversation:s=>calls.conversation=s,connectGemini:()=>calls.gemini=true
   };
   Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw new Error('Browser storage must not be used');}});
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{}});
@@ -31,8 +31,14 @@ test('All 60 lessons, placement, native save, import confirmation, export and na
     await import('../app/src/main/assets/app.js');assert(calls.ready);
     await click('begin');assert.equal(stored.started,true);
     for(const lesson of curriculum.lessons){
-      await click('lesson',{id:lesson.id});await click('game-start');
-      for(const q of lesson.quiz){
+      await click('lesson',{id:lesson.id});assert.match(element('#overlay').innerHTML,/한국어와 비교하기/);
+      if(lesson.id==='b01'){assert.match(element('#overlay').innerHTML,/<rt>がくせい/);await click('furigana-toggle',{scope:'intro'});assert.doesNotMatch(element('#overlay').innerHTML,/<rt>/);await click('furigana-toggle',{scope:'intro'});}
+      await click('game-start');
+      for(let step=0;step<10;step++){
+        const id=element('#overlay').innerHTML.match(/data-question-id="([a-z0-9]+):(\d+)"/);assert(id,lesson.id+' question '+step);
+        const q=curriculum.lessons.find(l=>l.id===id[1]).quiz[Number(id[2])];
+        if(/읽기를 고르세요/.test(q.prompt))assert.doesNotMatch(element('#overlay').innerHTML,/<rt>/,'A reading question must not reveal its reading before the answer');
+        if(lesson.id==='b01'&&step===0){const before=element('#overlay').innerHTML;assert.match(before,/후리가나 ON/);await click('furigana-toggle',{scope:'quiz'});assert.equal(stored.showFurigana,false);assert.match(element('#overlay').innerHTML,/후리가나 OFF/);assert.doesNotMatch(element('#overlay').innerHTML,/<rt>/);await click('furigana-toggle',{scope:'quiz'});assert.match(element('#overlay').innerHTML,new RegExp('data-question-id="'+id[1]+':'+id[2]+'"'));}
         if(q.type==='order'){for(let i=0;i<q.tokens.length;i++)await click('token',{value:String(i)});await click('check-order');}
         else await click('answer',{value:q.answer});
         assert.match(element('#overlay').innerHTML,/정확합니다/);await click('game-next');
@@ -43,6 +49,9 @@ test('All 60 lessons, placement, native save, import confirmation, export and na
     await click('diagnose');for(const q of curriculum.diagnostic)await click('diag-answer',{value:q.answer});assert.equal(stored.level,'N1');
     await click('kanji-detail',{value:'𠮟'});await click('kanji-mark',{value:'𠮟',grade:'2'});assert.equal(stored.kanji['𠮟'],2);
     await click('settings');assert.match(element('#overlay').innerHTML,/이 휴대폰에 자동 저장/);assert.doesNotMatch(element('#overlay').innerHTML,/PWA|서버의 OpenAI/);
+    await click('gemini-connect');assert(calls.gemini);
+    await click('kanji-study');assert.match(element('#overlay').innerHTML,/한국식 훈\(뜻\) · 음/);assert.match(element('#overlay').innerHTML,/날/);assert.match(element('#overlay').innerHTML,/일/);
+    await click('kanji-toggle',{scope:'study',key:'showKoreanMeaning',value:'日'});assert.match(element('#overlay').innerHTML,/뜻 숨김/);assert.equal(stored.showKoreanMeaning,false);await click('kanji-toggle',{scope:'study',key:'showKoreanMeaning',value:'日'});assert.match(element('#overlay').innerHTML,/날/);
     await click('voice-install');assert(calls.voiceInstall);
     await click('export');assert.equal(calls.exported.xp,1800);await click('import');assert(calls.import);
     const backup={...structuredClone(stored),xp:1234};windowHandlers['kotoba-import']({detail:JSON.stringify(backup)});

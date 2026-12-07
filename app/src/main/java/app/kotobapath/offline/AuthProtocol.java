@@ -34,6 +34,11 @@ final class AuthProtocol {
         return scopes.contains("resource.invoke") && scopes.contains("chatgpt.tokens.use.direct")
             && !tokens.optString("access_token").isEmpty();
     }
+    static String loginFailure(String code) {
+        if ("3p_delegated_access_policy_denied".equals(code) || "subscription_sharing_user_not_eligible".equals(code))
+            return "선택한 워크스페이스 정책 또는 계정 권한으로 외부 앱 사용이 허용되지 않았습니다. 기관 관리자에게 문의하거나 계정 추가로 사용 권한이 있는 개인 워크스페이스를 연결하세요. Gemini API 또는 기본 학습도 이용할 수 있습니다.";
+        return "로그인이 취소됐거나 사용 권한이 승인되지 않았습니다. 계정과 워크스페이스를 확인하세요.";
+    }
     static JSONObject verify(String token, JSONObject jwks, String clientId, String nonce, long now) throws Exception {
         String[] parts = token.split("\\.");
         if (parts.length != 3) throw new SecurityException("Invalid identity token");

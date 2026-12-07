@@ -20,8 +20,12 @@ final class PrivateStore {
     private final AtomicFile file;
     private final String alias;
     PrivateStore(Context context) {
-        file = new AtomicFile(new File(context.getNoBackupFilesDir(), "chatgpt-accounts.bin"));
-        alias = context.getPackageName() + ".chatgpt.accounts";
+        this(context, "chatgpt-accounts", ".chatgpt.accounts");
+    }
+    PrivateStore(Context context, String name, String keySuffix) {
+        if (!name.matches("[a-z-]+") || !keySuffix.matches("[a-z.]+")) throw new IllegalArgumentException("Invalid private store");
+        file = new AtomicFile(new File(context.getNoBackupFilesDir(), name + ".bin"));
+        alias = context.getPackageName() + keySuffix;
     }
     private SecretKey key() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore"); store.load(null);

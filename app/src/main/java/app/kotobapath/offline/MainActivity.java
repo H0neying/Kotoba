@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
     static final String ORIGIN = "https://appassets.androidplatform.net";
     static final int EXPORT = 301, IMPORT = 302, RECOGNIZE = 303, INSTALL_VOICE = 304;
     private static final Set<String> ASSETS = new HashSet<>(Arrays.asList(
-        "/", "/index.html", "/app.js", "/core.js", "/learning.js", "/native-store.js", "/companion.js", "/conversation.js",
+        "/", "/index.html", "/app.js", "/core.js", "/learning.js", "/native-store.js", "/companion.js", "/conversation.js", "/study.js",
         "/curriculum.json", "/kanji.json", "/style.css", "/icon.svg", "/icon-192.png", "/icon-512.png"));
     private static final Set<String> EXTERNAL_HOSTS = new HashSet<>(Arrays.asList(
         "chatgpt.com", "www.bunka.go.jp", "www.jlpt.jp", "www.irodori.jpf.go.jp"));
@@ -59,6 +59,7 @@ public final class MainActivity extends Activity {
     private boolean conversationOpen;
     private ProgressDatabase progress;
     private ChatGptClient chatgpt;
+    private GeminiClient gemini;
     private AppUpdater updater;
     private TextToSpeech tts;
     private boolean speechReady;
@@ -78,6 +79,7 @@ public final class MainActivity extends Activity {
         progress = new ProgressDatabase(this);
         conversations = new ConversationStore(progress);
         chatgpt = new ChatGptClient(this, this::emit);
+        gemini = new GeminiClient(this, this::emit);
         updater = new AppUpdater(this, this::emit);
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(247, 249, 245));
@@ -282,12 +284,13 @@ public final class MainActivity extends Activity {
         if (conversation != null && conversation.isBusy()) conversation.showAgain();
         else {
             if (conversation != null) conversation.dispose();
-            conversation = new ConversationScreen(this, chatgpt, conversations, new ConversationScreen.Hooks() {
+            conversation = new ConversationScreen(this, chatgpt, gemini, conversations, new ConversationScreen.Hooks() {
                 public void close() { closeConversation(); }
                 public void changed() { emit("kotoba-progress-reload", ""); }
                 public void speak(String text) { speakJapanese(text, 0.85); }
                 public void recognize() { new NativeBridge().recognize(); }
                 public void installVoice() { new NativeBridge().installJapaneseVoice(); }
+                public void basicPractice() { closeConversation(); emit("kotoba-basic-practice", ""); }
             }, setup);
         }
         conversationOpen = true; web.setVisibility(View.GONE);
@@ -311,6 +314,7 @@ public final class MainActivity extends Activity {
         speechGeneration++;
         if (conversation != null) conversation.dispose();
         if (chatgpt != null) chatgpt.close();
+        if (gemini != null) gemini.close();
         if (updater != null) updater.close();
         if (tts != null) { tts.stop(); tts.shutdown(); }
         files.shutdown();
@@ -356,6 +360,7 @@ public final class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void connectChatGpt() { chatgpt.accountDialog(); }
+        @JavascriptInterface public void connectGemini() { gemini.settings(); }
         @JavascriptInterface public void chooseChatGptModel() { chatgpt.chooseModel(); }
         @JavascriptInterface public void requestAiQuiz(String lesson) { chatgpt.generate(lesson); }
         @JavascriptInterface public void openConversation(String setup) {

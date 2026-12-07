@@ -40,7 +40,9 @@ final class ConversationState {
                 .put("feedback", string(message, "feedback", 1000, false)).put("hint", string(message, "hint", 500, false));
             clean.put(item);
         }
-        return new JSONObject().put("id", id).put("scene", string(raw, "scene", 160, true)).put("level", level)
+        String provider = raw.optString("provider", "chatgpt");
+        if (!"gemini".equals(provider) && !"chatgpt".equals(provider)) throw new IllegalArgumentException("지원하는 회화 연결이 아닙니다.");
+        return new JSONObject().put("id", id).put("scene", string(raw, "scene", 160, true)).put("level", level).put("provider", provider)
             .put("guide", string(raw, "guide", 1200, false)).put("at", raw.getLong("at")).put("updatedAt", raw.getLong("updatedAt"))
             .put("draft", string(raw, "draft", MAX_INPUT, false)).put("showTranslation", raw.optBoolean("showTranslation"))
             .put("autoSpeak", raw.optBoolean("autoSpeak")).put("messages", clean);

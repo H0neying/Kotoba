@@ -16,7 +16,8 @@ export function validateConversations(input) {
       if(role==='assistant')Object.assign(item,{translation:string(m,'translation',1200),feedback:string(m,'feedback',1000),hint:string(m,'hint',500)});
       return item;
     });
-    clean.push({id,level,scene:string(raw,'scene',160,true),guide:string(raw,'guide',1200),at:raw.at,updatedAt:raw.updatedAt,draft:string(raw,'draft',600),showTranslation:raw.showTranslation===true,autoSpeak:raw.autoSpeak===true,messages});ids.add(id);
+    if(raw.provider!==undefined&&!['gemini','chatgpt'].includes(raw.provider))continue;
+    clean.push({id,level,provider:raw.provider||'chatgpt',scene:string(raw,'scene',160,true),guide:string(raw,'guide',1200),at:raw.at,updatedAt:raw.updatedAt,draft:string(raw,'draft',600),showTranslation:raw.showTranslation===true,autoSpeak:raw.autoSpeak===true,messages});ids.add(id);
   }catch{/* Preserve other conversations and the learner's existing progress. */}
   return clean;
 }

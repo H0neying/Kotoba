@@ -40,6 +40,11 @@ public class AuthProtocolTest {
         assertFalse(AuthProtocol.sharing(new JSONObject().put("scope", "resource.invoke chatgpt.tokens.use.direct")));
     }
     private static byte[] unsigned(byte[] value) { return value[0] == 0 ? java.util.Arrays.copyOfRange(value, 1, value.length) : value; }
+    @Test public void delegatedPolicyErrorsExplainWorkspaceRestrictionWithoutSuggestingBypass() {
+        assertTrue(AuthProtocol.loginFailure("3p_delegated_access_policy_denied").contains("관리자"));
+        assertTrue(AuthProtocol.loginFailure("subscription_sharing_user_not_eligible").contains("Gemini"));
+        assertTrue(AuthProtocol.loginFailure("access_denied").contains("취소"));
+    }
     private static String sign(KeyPair pair, JSONObject claims) throws Exception {
         String input = encode("{\"alg\":\"RS256\",\"kid\":\"test\"}") + "." + encode(claims.toString());
         Signature signer = Signature.getInstance("SHA256withRSA");signer.initSign(pair.getPrivate());signer.update(input.getBytes(StandardCharsets.US_ASCII));

@@ -16,8 +16,8 @@ test('All 2,136 characters have Korean meanings, readings and correspondence for
  assert.deepEqual(byChar.get('弁').korean.forms,['辨','辯','瓣']);assert.deepEqual(byChar.get('𠮟').korean.forms,['叱']);
  assert(k.koreanNotices.includes('Choe Hwanjin'));assert(k.koreanNotices.includes('Apache'));assert(k.koreanNotices.includes('UNICODE LICENSE'));
 });
-test('Expanded bank has 1,152 questions and keeps all old review IDs pointing at the original questions',()=>{
- assert.equal(c.lessons.reduce((n,l)=>n+l.quiz.length,0),1152);
+test('Expanded bank has 1,272 questions and keeps all old review IDs pointing at the original questions',()=>{
+ assert.equal(c.lessons.reduce((n,l)=>n+l.quiz.length,0),1272);
  for(const old of original.lessons){const updated=c.lessons.find(l=>l.id===old.id);assert.deepEqual(updated.quiz.slice(0,old.quiz.length),old.quiz);assert(updated.quiz.length>=19);for(const q of updated.quiz){if(q.type!=='order')assert.equal(q.options.filter(v=>correct(q,v)).length,1,old.id+': '+q.prompt);}}
 });
 test('Old backups acquire visible Korean defaults without losing review and kanji progress',()=>{

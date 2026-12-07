@@ -101,7 +101,7 @@ final class ChatGptClient {
     private void startSignIn(JSONObject previous) {
         if (!signingIn.compareAndSet(false, true)) { message("브라우저에서 진행 중인 로그인을 마쳐 주세요."); return; }
         ui(() -> new AlertDialog.Builder(activity).setTitle("Continue with ChatGPT")
-            .setMessage("브라우저에서 본인 계정으로 로그인하고 ChatGPT 사용 권한을 승인합니다. 지원 요금제와 계정 한도가 적용됩니다. 비밀번호는 이 앱에 입력하지 않습니다. 학습 기록은 이 휴대폰에 그대로 보관됩니다.")
+            .setMessage("브라우저에서 본인 계정으로 로그인하고 ChatGPT 사용 권한을 승인합니다. 무료 계정 로그인만으로 GPT 사용량을 공유할 수는 없습니다. 기관 워크스페이스는 관리자 정책에 따라 외부 연결이 차단될 수 있습니다. 지원 계정이 없으면 Gemini API 또는 기본 학습을 이용하세요. 비밀번호는 앱에 입력하지 않으며 학습 기록은 유지됩니다.")
             .setPositiveButton("로그인 계속", (d, w) -> launchSignIn(previous))
             .setNegativeButton("취소", (d, w) -> signingIn.set(false))
             .setOnCancelListener(d -> signingIn.set(false)).show());
@@ -140,7 +140,9 @@ final class ChatGptClient {
                             + (valid ? "로그인 응답을 받았습니다. Kotoba 앱으로 돌아가세요." : "잘못된 로그인 응답입니다.")).getBytes(StandardCharsets.UTF_8);
                         socket.getOutputStream().write(response); socket.getOutputStream().flush();
                         if (!valid) continue;
-                        if (callback.getQueryParameter("error") != null) throw new SecurityException("로그인을 취소했거나 사용 권한을 승인하지 않았습니다.");
+                        if (callback.getQueryParameter("error") != null || callback.getQueryParameter("error_code") != null)
+                            throw new SecurityException(AuthProtocol.loginFailure(callback.getQueryParameter("error_code") != null
+                                ? callback.getQueryParameter("error_code") : callback.getQueryParameter("error")));
                         String issued = callback.getQueryParameter("client_id");
                         if (previous != null) {
                             if (issued != null && !clientId.equals(issued)) throw new SecurityException("연결 계정이 일치하지 않습니다.");

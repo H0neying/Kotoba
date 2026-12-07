@@ -30,10 +30,11 @@ import java.util.Locale;
 /** Android views for conversation; credentials, prompts and network never enter a WebView. */
 @android.annotation.SuppressLint("ViewConstructor") // Constructed with native dependencies, never inflated from XML.
 final class ConversationScreen extends LinearLayout {
-    interface Hooks { void close(); void changed(); void speak(String text); void recognize(); void installVoice(); }
+    interface Hooks { void close(); void changed(); void speak(String text); void recognize(); void installVoice(); void basicPractice(); }
     private static final int INK = Color.rgb(36, 57, 46), MUTED = Color.rgb(82, 100, 88);
     private final Activity activity;
     private final ChatGptClient chatgpt;
+    private final GeminiClient gemini;
     private final ConversationStore storage;
     private final Hooks hooks;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -47,8 +48,8 @@ final class ConversationScreen extends LinearLayout {
     private boolean attached = true, resumed = true;
     private String failure;
 
-    ConversationScreen(Activity activity, ChatGptClient chatgpt, ConversationStore storage, Hooks hooks, String setup) {
-        super(activity); this.activity = activity; this.chatgpt = chatgpt; this.storage = storage; this.hooks = hooks;
+    ConversationScreen(Activity activity, ChatGptClient chatgpt, GeminiClient gemini, ConversationStore storage, Hooks hooks, String setup) {
+        super(activity); this.activity = activity; this.chatgpt = chatgpt; this.gemini = gemini; this.storage = storage; this.hooks = hooks;
         setOrientation(VERTICAL); setBackgroundColor(Color.rgb(247, 249, 245)); setPadding(dp(16), dp(8), dp(16), dp(8));
         LinearLayout bar = row(); bar.addView(button("‹ 돌아가기", () -> { if (save()) hooks.close(); }));
         TextView title = text("회화 연습", 21, true); bar.addView(title, new LayoutParams(0, -2, 1));
@@ -88,9 +89,10 @@ final class ConversationScreen extends LinearLayout {
     }
     private void notice(String value) { status.setText(value == null ? "회화 요청을 완료하지 못했습니다." : value); }
     private void setup(JSONObject lesson) {
-        session = null; input = null; failure = null; body.removeAllViews(); notice("내 ChatGPT로 일본어를 한 문장씩 연습하세요.");
+        session = null; input = null; failure = null; body.removeAllViews(); notice("Gemini 또는 내 ChatGPT로 일본어를 연습하세요.");
         ScrollView scroll = new ScrollView(activity); LinearLayout form = column(); scroll.addView(form); body.addView(scroll);
         form.addView(text("어떤 대화를 해 볼까요?", 24, true));
+        form.addView(text("AI 연결", 14, true)); Spinner providers = spinner(new String[]{"Gemini · 본인 무료 API 키", "ChatGPT · 지원 계정·사용 권한"}, "Gemini · 본인 무료 API 키"); form.addView(providers, new LayoutParams(-1, dp(52)));
         String lessonScene = lesson == null ? "" : lesson.optString("scene");
         java.util.List<String> choices = new java.util.ArrayList<>(java.util.Arrays.asList(ConversationState.SCENES));
         if (!lessonScene.isEmpty()) choices.add(0, lessonScene);
@@ -100,24 +102,32 @@ final class ConversationScreen extends LinearLayout {
         form.addView(text("원하는 연습 규칙 · 선택", 14, true)); EditText guide = edit("예: 천천히 질문하고, 틀리면 핵심 오류 하나만 설명해 줘", 1200);
         if (lesson != null) guide.setText(lesson.optString("guide")); form.addView(guide, new LayoutParams(-1, -2));
         if (!lessonScene.isEmpty()) form.addView(text("수업 상황: " + lessonScene, 15, false));
-        form.addView(text("보내기를 누를 때 이 대화의 내용과 연습 규칙을 OpenAI에 전송합니다. 최근 대화 10개는 이 휴대폰의 SQLite와 학습 백업에 저장합니다. ChatGPT의 기존 채팅·메모리·맞춤 GPT는 자동으로 가져오지 않습니다.", 13, false));
-        form.addView(text("연결 계정의 지원 요금제와 사용 한도가 적용됩니다. 말하기는 휴대폰 음성 인식을 쓰며 인식 앱이 인터넷을 사용할 수 있습니다. 직접 입력도 가능합니다.", 13, false));
+        form.addView(text("대화와 연습 규칙을 선택한 AI에 보냅니다. Gemini는 본인 API 키, ChatGPT는 지원 계정과 사용 권한이 필요합니다. 무료 ChatGPT 로그인만으로 GPT 사용 권한이 생기지는 않습니다. SNU 등 기관 워크스페이스의 외부 연결 정책은 관리자가 설정합니다.", 13, false));
+        form.addView(text("Gemini 무료 제공량에는 한도가 있고 대화가 Google 서비스 개선에 사용될 수 있습니다. 결제 프로젝트의 키는 요금이 발생할 수 있습니다. 최근 대화 10개는 SQLite·백업에 저장하며, 키는 백업에서 제외합니다. 말하기 인식 앱은 인터넷을 사용할 수 있습니다.", 13, false));
+        form.addView(button("Gemini API 키 연결 · 무료 제공량", gemini::settings));
         form.addView(button("Continue with ChatGPT · 계정 관리", chatgpt::accountDialog));
         form.addView(button("회화 시작", () -> {
             try {
                 String scene = scenes.getSelectedItem().toString();
                 session = ConversationState.create(scene, levels.getSelectedItem().toString(), guide.getText().toString(), System.currentTimeMillis());
+                session.put("provider", providers.getSelectedItemPosition() == 0 ? "gemini" : "chatgpt");
                 if (save()) { conversation(); request(); }
             } catch (Exception error) { notice("회화를 준비하지 못했습니다. 저장 공간을 확인해 주세요."); }
         }));
+        form.addView(button("로그인 없이 기본 따라 말하기", hooks::basicPractice));
     }
     private void accountMenu() {
-        String[] options = {"Continue with ChatGPT · 계정 관리", "퀴즈·회화 모델 선택", "일본어 음성 설치·확인", "현재 대화 삭제"};
-        new AlertDialog.Builder(activity).setTitle("내 ChatGPT 회화").setItems(options, (d, which) -> {
+        String[] options = {"Continue with ChatGPT · 계정 관리", "ChatGPT 퀴즈·회화 모델 선택", "일본어 음성 설치·확인", "현재 대화 삭제", "Gemini API 키 연결", "휴대폰의 Gemini 키 삭제", "SNU·무료 계정 로그인 도움말"};
+        new AlertDialog.Builder(activity).setTitle("AI 회화 설정").setItems(options, (d, which) -> {
             if (which == 0) { if (busy) notice("응답을 받은 뒤 계정을 바꿔 주세요."); else chatgpt.accountDialog(); }
             else if (which == 1) { if (!busy) chatgpt.chooseModel(); }
             else if (which == 2) hooks.installVoice();
-            else if (session != null && !busy) new AlertDialog.Builder(activity).setMessage("현재 대화 기록을 이 휴대폰에서 삭제할까요?")
+            else if (which == 4) { if (!busy) gemini.settings(); }
+            else if (which == 5) { if (!busy) gemini.removeKey(); }
+            else if (which == 6) new AlertDialog.Builder(activity).setTitle("로그인·사용 권한 안내")
+                .setMessage("3p_delegated_access_policy_denied는 워크스페이스가 외부 앱 권한 위임을 거부했다는 안내입니다. SNU 관리자에게 외부 앱·ChatGPT 사용량 공유 허용을 문의하세요. 앱에서는 기관 정책을 우회할 수 없습니다.\n\n무료 ChatGPT 계정으로 GPT 사용량을 공유할 수는 없습니다. Gemini 무료 제공량을 쓰거나, 사용 권한이 있는 개인 ChatGPT 계정을 새로 연결하세요. 기존 연결은 등록 당시 워크스페이스에 묶여 있으므로 다른 워크스페이스를 연결하려면 계정 추가를 사용하세요.")
+                .setPositiveButton("확인", null).show();
+            else if (which == 3 && session != null && !busy) new AlertDialog.Builder(activity).setMessage("현재 대화 기록을 이 휴대폰에서 삭제할까요?")
                 .setPositiveButton("삭제", (a, b) -> { try { storage.remove(session.getString("id")); setup(null); } catch (Exception e) { notice("대화를 삭제하지 못했습니다."); } })
                 .setNegativeButton("취소", null).show();
         }).setNegativeButton("닫기", null).show();
@@ -139,7 +149,7 @@ final class ConversationScreen extends LinearLayout {
     private void conversation() {
         body.removeAllViews(); input = null;
         try {
-            body.addView(text(session.getString("scene") + " · " + session.getString("level"), 18, true));
+            body.addView(text(session.getString("scene") + " · " + session.getString("level") + " · " + providerName(), 18, true));
             LinearLayout preferences = row(); CheckBox translation = new CheckBox(activity), audio = new CheckBox(activity);
             translation.setText("한국어 해석"); translation.setTextSize(13); translation.setChecked(session.optBoolean("showTranslation"));
             audio.setText("자동 듣기"); audio.setTextSize(13); audio.setChecked(session.optBoolean("autoSpeak")); preferences.addView(translation); preferences.addView(audio); body.addView(preferences);
@@ -151,7 +161,7 @@ final class ConversationScreen extends LinearLayout {
                 JSONObject message = list.getJSONObject(i); boolean assistant = "assistant".equals(message.getString("role"));
                 LinearLayout card = column(); GradientDrawable background = new GradientDrawable(); background.setColor(assistant ? Color.WHITE : Color.rgb(222, 236, 215)); background.setCornerRadius(dp(14));
                 card.setBackground(background); card.setPadding(dp(12), dp(8), dp(12), dp(8)); LayoutParams spacing = new LayoutParams(-1, -2); spacing.setMargins(0, dp(6), 0, dp(6)); messages.addView(card, spacing);
-                card.addView(text(assistant ? "ChatGPT" : "나", 12, true)); TextView japanese = text(message.getString("text"), 19, false); japanese.setTextColor(INK); japanese.setTextLocale(Locale.JAPAN); japanese.setTextIsSelectable(true); card.addView(japanese);
+                card.addView(text(assistant ? providerName() : "나", 12, true)); TextView japanese = text(message.getString("text"), 19, false); japanese.setTextColor(INK); japanese.setTextLocale(Locale.JAPAN); japanese.setTextIsSelectable(true); card.addView(japanese);
                 if (assistant) {
                     if (session.optBoolean("showTranslation")) card.addView(text(message.optString("translation"), 15, false));
                     if (!message.optString("feedback").isEmpty()) card.addView(text("표현 다듬기·복습\n" + message.getString("feedback"), 14, false));
@@ -162,7 +172,7 @@ final class ConversationScreen extends LinearLayout {
                 }
             }
             boolean awaiting = ConversationState.awaiting(session), full = list.length() >= ConversationState.MAX_MESSAGES;
-            if (busy) notice("ChatGPT가 답변하고 있습니다…");
+            if (busy) notice(providerName() + "가 답변하고 있습니다…");
             else if (failure != null) notice(failure);
             else if (full) notice("15차례 연습을 마쳤습니다. 새 연습에서 다른 상황에 도전해 보세요.");
             else notice("말하거나 직접 입력한 뒤 보내세요. AI 교정에는 오류가 있을 수 있습니다.");
@@ -201,7 +211,7 @@ final class ConversationScreen extends LinearLayout {
         if (busy || session == null) return;
         if (!save()) return;
         busy = true; failure = null; conversation();
-        chatgpt.converse(session, (message, error) -> {
+        ChatGptClient.ConversationReply callback = (message, error) -> {
             busy = false;
             if (message != null) {
                 try {
@@ -211,8 +221,10 @@ final class ConversationScreen extends LinearLayout {
                 } catch (Exception e) { failure = "답변을 저장하지 못했습니다. 저장 공간을 확인하고 다시 요청해 주세요."; }
             } else failure = error;
             if (attached) conversation();
-        });
+        };
+        if ("gemini".equals(session.optString("provider"))) gemini.converse(session, callback); else chatgpt.converse(session, callback);
     }
+    private String providerName() { return session != null && "gemini".equals(session.optString("provider")) ? "Gemini" : "ChatGPT"; }
     void recognized(String value) {
         if (input != null && input.isEnabled()) { input.setText(value); input.setSelection(input.length()); save(); notice("인식한 문장을 확인·수정한 뒤 보내세요."); }
     }

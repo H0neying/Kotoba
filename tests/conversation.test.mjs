@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {validateConversations} from '../app/src/main/assets/conversation.js';
 import {freshState,validateState} from '../app/src/main/assets/core.js';
 import {NativeStore} from '../app/src/main/assets/native-store.js';
-const session=()=>({id:'s1',level:'N5',scene:'카페에서 주문',guide:'짧게 질문',at:1,updatedAt:2,draft:'コーヒー',showTranslation:true,autoSpeak:false,messages:[{role:'assistant',text:'何にしますか。',translation:'무엇으로 하시겠어요?',feedback:'',hint:'コーヒーを…'}]});
+const session=()=>({id:'s1',level:'N5',provider:'chatgpt',scene:'카페에서 주문',guide:'짧게 질문',at:1,updatedAt:2,draft:'コーヒー',showTranslation:true,autoSpeak:false,messages:[{role:'assistant',text:'何にしますか。',translation:'무엇으로 하시겠어요?',feedback:'',hint:'コーヒーを…'}]});
 test('Conversation backup round trip retains Japanese, Korean, draft and settings without credentials',()=>{
   const s=session();s.access_token='private';s.messages[0].apiKey='private';
   const state=validateState({...freshState(),conversations:[s]});
