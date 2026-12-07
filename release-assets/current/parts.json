@@ -1,0 +1,204 @@
+{
+  "parts": [
+    {
+      "name": "kotoba.apk.part000",
+      "size": 3145728,
+      "sha256": "646c66ab4a06fc9bc0dfac0e65f427d7afc6d962ee747396fc5915077a06eb7c"
+    },
+    {
+      "name": "kotoba.apk.part001",
+      "size": 3145728,
+      "sha256": "bb73bbbbaf92150ce65b7603cfd04fecaad1a28664743ed92e1aa4ee4d6017c5"
+    },
+    {
+      "name": "kotoba.apk.part002",
+      "size": 3145728,
+      "sha256": "cdd8374019417ab1dd0d26053059dbcd28579f8f29e49145d2b679639ed6a91c"
+    },
+    {
+      "name": "kotoba.apk.part003",
+      "size": 3145728,
+      "sha256": "1042c44439c107577b392b54cdadd2682d1dc7e8b86ea3a89f02f75d0549ed11"
+    },
+    {
+      "name": "kotoba.apk.part004",
+      "size": 3145728,
+      "sha256": "ba8e40e7956ab75543a163ef39115ec6ba5f59cb5b116a844ecd3772b78f1406"
+    },
+    {
+      "name": "kotoba.apk.part005",
+      "size": 3145728,
+      "sha256": "aa3a7373b8fd63a3986cfccdec743b4f8e3372457dc9ba79e384d0f9e77f0ce4"
+    },
+    {
+      "name": "kotoba.apk.part006",
+      "size": 3145728,
+      "sha256": "9254920f0079312a30fb19f3ed9e73996328b8381f0840afb3868a7e8fd2cc3a"
+    },
+    {
+      "name": "kotoba.apk.part007",
+      "size": 3145728,
+      "sha256": "b4701af008fdf7cf7b2001224051cdb632d41f5afdd6f4143aede2a98138b696"
+    },
+    {
+      "name": "kotoba.apk.part008",
+      "size": 3145728,
+      "sha256": "cb8b90ca70e37555db4843ad049d8b1249dcded2a8541128d2a4338cbcf779d8"
+    },
+    {
+      "name": "kotoba.apk.part009",
+      "size": 3145728,
+      "sha256": "911e7883416da87cbdb698fbec7081104b0d1d01ed325c3562dd0434350431c5"
+    },
+    {
+      "name": "kotoba.apk.part010",
+      "size": 3145728,
+      "sha256": "08989c02477b3f29142182d592fe196145d708d371e8eb4db0b9b444e3107b9a"
+    },
+    {
+      "name": "kotoba.apk.part011",
+      "size": 3145728,
+      "sha256": "8dcab3e82f9687612851a81119b50035d3fd369ff882e411386f340560e62042"
+    },
+    {
+      "name": "kotoba.apk.part012",
+      "size": 3145728,
+      "sha256": "aec906dde5c579154f6850e26e47954e63d398ab1b2fcb677dc4e4214120f611"
+    },
+    {
+      "name": "kotoba.apk.part013",
+      "size": 3145728,
+      "sha256": "a08918b9de6ad024be96cdfea25427e77e520dec3c6e921f686728dbf7328dee"
+    },
+    {
+      "name": "kotoba.apk.part014",
+      "size": 3145728,
+      "sha256": "2880e0ea0c1d883d81265c3a8b59ffe21cdcea07f3cd0d9d44aa8e7c027f778b"
+    },
+    {
+      "name": "kotoba.apk.part015",
+      "size": 3145728,
+      "sha256": "3fd2f16d8bfb1a3c79d517bf702a79cb1d07832007c87345dd0f7705137e531f"
+    },
+    {
+      "name": "kotoba.apk.part016",
+      "size": 3145728,
+      "sha256": "cac23398ec15151584fbd8d458b1f6829bd8cb1a779e6fedc60ee8e9f8d9d878"
+    },
+    {
+      "name": "kotoba.apk.part017",
+      "size": 3145728,
+      "sha256": "9a8fee058e3e800539bf085c2e78b0339cd575b9a9ccf69c3414713d530a2b2f"
+    },
+    {
+      "name": "kotoba.apk.part018",
+      "size": 3145728,
+      "sha256": "193d826a0dedda74a91b94b505f86ea555734f234d0ca9bcb1cebd2748e0a683"
+    },
+    {
+      "name": "kotoba.apk.part019",
+      "size": 3145728,
+      "sha256": "3cde04864c70e33550c7f4647ed2efa38af267f7c71d1fa7a55320b4cdeb0416"
+    },
+    {
+      "name": "kotoba.apk.part020",
+      "size": 3145728,
+      "sha256": "a701e3b1c8bc5a740ead298bddf4ba43a629e907605d747b97b1e19da4c219a2"
+    },
+    {
+      "name": "kotoba.apk.part021",
+      "size": 3145728,
+      "sha256": "11e53eaba6676e8d7f6ba0fe019a7a88c3581cbeb9a1fc4c5972e3addf0c2fb2"
+    },
+    {
+      "name": "kotoba.apk.part022",
+      "size": 3145728,
+      "sha256": "3cc0925c9fcaf95a1bc9bca7e64320f66ce083dc413a073c38e5cee93f806841"
+    },
+    {
+      "name": "kotoba.apk.part023",
+      "size": 3145728,
+      "sha256": "bdc0860f7fe1a1e98752aac8375c027006f4dd673cb4b0fceaa29ea4f2077a27"
+    },
+    {
+      "name": "kotoba.apk.part024",
+      "size": 3145728,
+      "sha256": "92471e1289a2959c2e5733a05cee22c0334cb630e1e58a04fadde884c2e4b494"
+    },
+    {
+      "name": "kotoba.apk.part025",
+      "size": 3145728,
+      "sha256": "253ff08e0a323808dea74dcc758611e5fb471580ad8b5dde4775b71f201b64c2"
+    },
+    {
+      "name": "kotoba.apk.part026",
+      "size": 3145728,
+      "sha256": "a7684d615dfbf6401307906e401b671d33f97eef635cd9da72d0ae81c35ac54d"
+    },
+    {
+      "name": "kotoba.apk.part027",
+      "size": 3145728,
+      "sha256": "689626bdd8a56499c4140f2d223e456a95e737f9c9eb99af304d6298244d02b0"
+    },
+    {
+      "name": "kotoba.apk.part028",
+      "size": 3145728,
+      "sha256": "c90ad7da8f031fad8c11d676a59b1e155b2b76099284956befbd007b18e53cc4"
+    },
+    {
+      "name": "kotoba.apk.part029",
+      "size": 3145728,
+      "sha256": "1fe95e3e3aeea878083977db1c8d83ccf6093aba442c345cfd9677d7cd317097"
+    },
+    {
+      "name": "kotoba.apk.part030",
+      "size": 3145728,
+      "sha256": "edb2ae2eb4dbd8a29fbf5a4c45492cbc221422b9e54cfd563c4261a457a485ff"
+    },
+    {
+      "name": "kotoba.apk.part031",
+      "size": 3145728,
+      "sha256": "b89786a00f197fca01bf3d4209d67701eb6f96dee308535b14502357086887ae"
+    },
+    {
+      "name": "kotoba.apk.part032",
+      "size": 3145728,
+      "sha256": "ae73c329989f7949b34af86a1d8b4b7e253618a14096efefa089cd27a1ebde88"
+    },
+    {
+      "name": "kotoba.apk.part033",
+      "size": 3145728,
+      "sha256": "de2b6846e60a3c724e9c4262e3a16edba63a2a378b2a39464798f75b274d66a4"
+    },
+    {
+      "name": "kotoba.apk.part034",
+      "size": 3145728,
+      "sha256": "21335214cb75d9a1893917e5fa922233e8406193f9666cdf5c7af396beaa8860"
+    },
+    {
+      "name": "kotoba.apk.part035",
+      "size": 3145728,
+      "sha256": "0279a97cb2546b0814ab307c5246b3b9f55b88e8dac6288fe96325b0c0b65463"
+    },
+    {
+      "name": "kotoba.apk.part036",
+      "size": 3145728,
+      "sha256": "d3e59a27e5a6931de17909f5c02cf5d0ae89655b5c1226784f5ef85aa88a36ee"
+    },
+    {
+      "name": "kotoba.apk.part037",
+      "size": 3145728,
+      "sha256": "675c4b40e9080a80a07f1b2e3cdabad475c9080067c99ff4ccdb9c9df31a0297"
+    },
+    {
+      "name": "kotoba.apk.part038",
+      "size": 3145728,
+      "sha256": "7b4dc6b2666cb843d8a4d2df6488535c9ea86b59be5b7c396322be031a5f3878"
+    },
+    {
+      "name": "kotoba.apk.part039",
+      "size": 56807,
+      "sha256": "e50a3f527259e7d258243af2910ad80d8b4e3c9b115386b45fb5f76cb8611eaf"
+    }
+  ]
+}

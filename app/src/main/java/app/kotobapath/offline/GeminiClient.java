@@ -69,12 +69,26 @@ final class GeminiClient {
         catch (Exception error) { message("브라우저에서 Google AI Studio를 열어 API 키를 만드세요."); }
     }
     private JSONObject request(String key, JSONObject body) throws Exception {
+        for (int retries = 0; ; retries++) {
+            try { return attempt(key, body); }
+            catch (Unavailable error) {
+                long delay = GeminiProtocol.retryDelay(503, retries);
+                if (delay < 0 || closed) throw new java.io.IOException(GeminiProtocol.error(503));
+                message("Gemini 서버가 혼잡합니다. 잠시 뒤 다시 연결합니다 (" + (retries + 1) + "/2).");
+                Thread.sleep(delay + java.util.concurrent.ThreadLocalRandom.current().nextInt(251));
+                if (closed) throw new java.io.IOException("요청이 취소됐습니다.");
+            }
+        }
+    }
+    private static final class Unavailable extends java.io.IOException { }
+    private JSONObject attempt(String key, JSONObject body) throws Exception {
         HttpsURLConnection connection = Net.connect(GeminiProtocol.BASE + (body == null ? "" : ":generateContent"), null);
         try {
             connection.setRequestProperty("x-goog-api-key", key); connection.setRequestProperty("Accept", "application/json");
             if (body != null) { connection.setRequestMethod("POST"); connection.setDoOutput(true); connection.setRequestProperty("Content-Type", "application/json");
                 try (java.io.OutputStream out = connection.getOutputStream()) { out.write(body.toString().getBytes(StandardCharsets.UTF_8)); } }
             int status = connection.getResponseCode();
+            if (status == 503) throw new Unavailable();
             if (status != 200) throw new java.io.IOException(GeminiProtocol.error(status));
             return new JSONObject(Net.read(connection.getInputStream(), 512 * 1024));
         } finally { connection.disconnect(); }
@@ -94,5 +108,5 @@ final class GeminiClient {
             JSONObject message = reply; String error = failure; ui(() -> callback.completed(message, error));
         });
     }
-    void close() { closed = true; work.shutdown(); }
+    void close() { closed = true; work.shutdownNow(); }
 }

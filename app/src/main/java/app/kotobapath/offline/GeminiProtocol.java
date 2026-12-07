@@ -62,10 +62,15 @@ final class GeminiProtocol {
         catch (Exception error) { throw new IOException("Gemini 답변 형식이 올바르지 않습니다. 다시 시도해 주세요."); }
     }
     static String error(int status) {
+        if (status == 503) return "Gemini 서버가 일시적으로 혼잡하거나 점검 중입니다 (503). 잠시 기다리며 두 번 더 시도했지만 응답이 없습니다. 등록한 키는 유지됩니다. 조금 뒤 재시도하거나 ChatGPT로 새 연습을 시작하세요.";
         if (status == 400 || status == 401) return "Google 키 확인 실패 (HTTP " + status + "). AI Studio의 키 이름·프로젝트 ID가 아닌 실제 API 키 값을 복사했는지, 키가 만료·폐기되지 않았는지 확인하세요.";
         if (status == 403) return "이 Gemini 키·프로젝트·지역에서 사용이 허용되지 않았습니다. API 권한과 개인 Google 계정을 확인하세요.";
         if (status == 404) return "현재 프로젝트에서 회화 모델을 사용할 수 없습니다. 앱 업데이트와 AI Studio 모델 지원을 확인하세요.";
         if (status == 429) return "Gemini 무료 제공량 또는 요청 한도에 도달했습니다. AI Studio에서 한도를 확인하고 나중에 다시 시도하세요. 자동 결제 전환은 하지 않습니다.";
         return "Gemini에 연결하지 못했습니다 (" + status + "). 잠시 후 다시 시도해 주세요.";
+    }
+    static long retryDelay(int status, int retries) {
+        // Retry only an explicit unavailable response, never a partial/completed generation.
+        return status == 503 && retries < 2 ? (1000L << retries) : -1;
     }
 }

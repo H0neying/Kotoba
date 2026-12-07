@@ -67,4 +67,11 @@ public final class GeminiProtocolTest {
             assertFalse(GeminiProtocol.isHeaderSafeKey(value));
         assertTrue(GeminiProtocol.isHeaderSafeKey("a".repeat(GeminiProtocol.MAX_KEY_LENGTH)));
     }
+    @Test public void onlyExplicit503IsRetriedTwiceWithoutChangingKeys() {
+        assertEquals(1000, GeminiProtocol.retryDelay(503, 0));
+        assertEquals(2000, GeminiProtocol.retryDelay(503, 1));
+        assertEquals(-1, GeminiProtocol.retryDelay(503, 2));
+        for (int code : new int[]{200,400,401,403,404,429,500}) assertEquals(-1, GeminiProtocol.retryDelay(code, 0));
+        assertTrue(GeminiProtocol.error(503).contains("키는 유지"));
+    }
 }

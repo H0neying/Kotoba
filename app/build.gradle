@@ -49,6 +49,12 @@ android {
     }
     useLibrary 'android.test.runner'
     useLibrary 'android.test.base'
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += ['**/libcodex.so', '**/libcodex-modehost.so']
+        }
+    }
 }
 
 dependencies {

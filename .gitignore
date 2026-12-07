@@ -13,3 +13,5 @@ dist/
 *.apk
 !release-assets/current/kotoba.apk
 *.aab
+app/src/main/jniLibs/
+release-assets/current/kotoba.apk

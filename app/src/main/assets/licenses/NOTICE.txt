@@ -1,0 +1,8 @@
+Kotoba includes OpenAI Codex rust-v0.170.0, Copyright 2025 OpenAI, licensed under Apache-2.0.
+Upstream: https://github.com/openai/codex/releases/tag/rust-v0.170.0
+Modification: two read-only helper executable basenames changed from codex-code-mode-host
+to libcodex-modehost.so, preserving ELF length and executable sections. See scripts/prepare-codex.mjs.
+The Android packaging and authenticated DNS proxy approach was informed by
+manig235/ETLAssistant, Apache-2.0: https://github.com/manig235/ETLAssistant
+Kotoba uses an independent Java implementation of its OAuth/app-server integration.
+Licenses and upstream notice are in this directory and in the public source repository.

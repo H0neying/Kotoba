@@ -74,6 +74,10 @@ try {
     $gradleTask = if ($Task -eq 'Test') { @(':app:connectedDebugAndroidTest') } elseif ($Task -eq 'Verify') {
         @(':app:assembleDistribution', ':app:lintDistribution', ':app:testDistributionUnitTest', ':app:assembleDebugAndroidTest')
     } else { @(':app:assembleDistribution') }
+    $nodeExe = if ($env:KOTOBA_NODE) { $env:KOTOBA_NODE } else { (Get-Command node -ErrorAction SilentlyContinue).Source }
+    if (-not $nodeExe) { throw 'Install Node.js 24 LTS, or set KOTOBA_NODE to node.exe. Codex runtime preparation requires Node.' }
+    & $nodeExe (Join-Path $PSScriptRoot 'prepare-codex.mjs')
+    if ($LASTEXITCODE -ne 0) { throw 'Codex runtime checksum or preparation failed' }
     Write-Host "Running $gradleTask. The first build downloads Gradle and Android dependencies."
     & $javaExe '-classpath' $wrapperJar 'org.gradle.wrapper.GradleWrapperMain' '--console=plain' '--stacktrace' @gradleTask
     if ($LASTEXITCODE -ne 0) { throw "Gradle failed with exit code $LASTEXITCODE. Keep the error text for troubleshooting." }

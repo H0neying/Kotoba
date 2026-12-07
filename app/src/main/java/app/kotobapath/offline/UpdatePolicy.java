@@ -23,7 +23,7 @@ final class UpdatePolicy {
         if (!applicationId.equals(value.getString("applicationId"))
                 || value.getInt("versionCode") <= 0 || value.getString("versionName").length() > 60
                 || !value.getString("sha256").matches("[a-fA-F0-9]{64}")
-                || value.getLong("size") < 1 || value.getLong("size") > 100 * 1024 * 1024)
+                || value.getLong("size") < 1 || value.getLong("size") > 256 * 1024 * 1024)
             throw new SecurityException("업데이트 정보를 확인하지 못했습니다.");
         URI url = new URI(value.getString("apkUrl"));
         if (!"https".equals(url.getScheme()) || !"github.com".equals(url.getHost()) || url.getPort() != -1

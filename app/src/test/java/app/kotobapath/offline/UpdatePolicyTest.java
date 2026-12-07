@@ -20,7 +20,8 @@ public class UpdatePolicyTest {
         reject(metadata().put("apkUrl", "https://github.com@attacker.test/owner/kotoba/releases/download/v1/a.apk"));
     }
     @Test public void rejectsMissingIntegrityDataTraversalAndOversizedDownloads() throws Exception {
-        reject(metadata().put("sha256", "missing"));reject(metadata().put("size", 0));reject(metadata().put("size", 101 * 1024 * 1024));
+        reject(metadata().put("sha256", "missing"));reject(metadata().put("size", 0));reject(metadata().put("size", 257 * 1024 * 1024));
+        UpdatePolicy.validate(metadata().put("size", 128 * 1024 * 1024), "owner/kotoba", "app.kotobapath.offline.debug");
         reject(metadata().put("apkUrl", "https://github.com/owner/kotoba/releases/download/../a.apk"));
         reject(metadata().put("apkUrl", "https://github.com/owner/kotoba/releases/download/%2e%2e/a.apk"));
         assertFalse(UpdatePolicy.downloadHost("github.com.attacker.test"));assertTrue(UpdatePolicy.downloadHost("release-assets.githubusercontent.com"));

@@ -9,7 +9,7 @@ export function parseVersion(text){
 }
 export function createManifest(repository,version,bytes,notes=''){
  if(!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/.test(repository))throw new Error('Invalid repository');
- if(bytes.length<1||bytes.length>100*1024*1024)throw new Error('Invalid APK size');
+ if(bytes.length<1||bytes.length>256*1024*1024)throw new Error('Invalid APK size');
  return {...version,applicationId:'app.kotobapath.offline.debug',apkUrl:`https://github.com/${repository}/releases/download/v${version.versionName}/kotoba.apk`,size:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex'),notes:notes.slice(0,2000)};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){

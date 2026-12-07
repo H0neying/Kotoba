@@ -89,10 +89,10 @@ final class ConversationScreen extends LinearLayout {
     }
     private void notice(String value) { status.setText(value == null ? "회화 요청을 완료하지 못했습니다." : value); }
     private void setup(JSONObject lesson) {
-        session = null; input = null; failure = null; body.removeAllViews(); notice("Gemini 또는 내 ChatGPT로 일본어를 연습하세요.");
+        session = null; input = null; failure = null; body.removeAllViews(); notice("내 ChatGPT로 로그인하고 일본어를 연습하세요.");
         ScrollView scroll = new ScrollView(activity); LinearLayout form = column(); scroll.addView(form); body.addView(scroll);
         form.addView(text("어떤 대화를 해 볼까요?", 24, true));
-        form.addView(text("AI 연결", 14, true)); Spinner providers = spinner(new String[]{"Gemini · 본인 무료 API 키", "ChatGPT · 지원 계정·사용 권한"}, "Gemini · 본인 무료 API 키"); form.addView(providers, new LayoutParams(-1, dp(52)));
+        form.addView(text("AI 연결", 14, true)); Spinner providers = spinner(new String[]{"ChatGPT · 로그인으로 연결", "Gemini · 본인 API 키 (선택)"}, "ChatGPT · 로그인으로 연결"); form.addView(providers, new LayoutParams(-1, dp(52)));
         String lessonScene = lesson == null ? "" : lesson.optString("scene");
         java.util.List<String> choices = new java.util.ArrayList<>(java.util.Arrays.asList(ConversationState.SCENES));
         if (!lessonScene.isEmpty()) choices.add(0, lessonScene);
@@ -102,22 +102,22 @@ final class ConversationScreen extends LinearLayout {
         form.addView(text("원하는 연습 규칙 · 선택", 14, true)); EditText guide = edit("예: 천천히 질문하고, 틀리면 핵심 오류 하나만 설명해 줘", 1200);
         if (lesson != null) guide.setText(lesson.optString("guide")); form.addView(guide, new LayoutParams(-1, -2));
         if (!lessonScene.isEmpty()) form.addView(text("수업 상황: " + lessonScene, 15, false));
-        form.addView(text("대화와 연습 규칙을 선택한 AI에 보냅니다. Gemini는 본인 API 키, ChatGPT는 지원 계정과 사용 권한이 필요합니다. 무료 ChatGPT 로그인만으로 GPT 사용 권한이 생기지는 않습니다. SNU 등 기관 워크스페이스의 외부 연결 정책은 관리자가 설정합니다.", 13, false));
+        form.addView(text("ChatGPT는 브라우저 로그인으로 연결하며 API 키가 필요하지 않습니다. 계정의 Codex 사용 권한·한도가 적용됩니다. 대화와 연습 규칙을 선택한 AI에 보내며, SNU 등 기관 정책은 그대로 적용됩니다.", 13, false));
         form.addView(text("Gemini 무료 제공량에는 한도가 있고 대화가 Google 서비스 개선에 사용될 수 있습니다. 결제 프로젝트의 키는 요금이 발생할 수 있습니다. 최근 대화 10개는 SQLite·백업에 저장하며, 키는 백업에서 제외합니다. 말하기 인식 앱은 인터넷을 사용할 수 있습니다.", 13, false));
         form.addView(button("Gemini API 키 연결 · 무료 제공량", gemini::settings));
-        form.addView(button("Continue with ChatGPT · 계정 관리", chatgpt::accountDialog));
+        form.addView(button("ChatGPT 로그인 · 계정 관리", chatgpt::accountDialog));
         form.addView(button("회화 시작", () -> {
             try {
                 String scene = scenes.getSelectedItem().toString();
                 session = ConversationState.create(scene, levels.getSelectedItem().toString(), guide.getText().toString(), System.currentTimeMillis());
-                session.put("provider", providers.getSelectedItemPosition() == 0 ? "gemini" : "chatgpt");
+                session.put("provider", providers.getSelectedItemPosition() == 0 ? "chatgpt" : "gemini");
                 if (save()) { conversation(); request(); }
             } catch (Exception error) { notice("회화를 준비하지 못했습니다. 저장 공간을 확인해 주세요."); }
         }));
         form.addView(button("로그인 없이 기본 따라 말하기", hooks::basicPractice));
     }
     private void accountMenu() {
-        String[] options = {"Continue with ChatGPT · 계정 관리", "ChatGPT 퀴즈·회화 모델 선택", "일본어 음성 설치·확인", "현재 대화 삭제", "Gemini API 키 연결", "휴대폰의 Gemini 키 삭제", "SNU·무료 계정 로그인 도움말"};
+        String[] options = {"ChatGPT 로그인 · 계정 관리", "ChatGPT 퀴즈·회화 모델 선택", "일본어 음성 설치·확인", "현재 대화 삭제", "Gemini API 키 연결", "휴대폰의 Gemini 키 삭제", "SNU·무료 계정 로그인 도움말"};
         new AlertDialog.Builder(activity).setTitle("AI 회화 설정").setItems(options, (d, which) -> {
             if (which == 0) { if (busy) notice("응답을 받은 뒤 계정을 바꿔 주세요."); else chatgpt.accountDialog(); }
             else if (which == 1) { if (!busy) chatgpt.chooseModel(); }
@@ -125,7 +125,7 @@ final class ConversationScreen extends LinearLayout {
             else if (which == 4) { if (!busy) gemini.settings(); }
             else if (which == 5) { if (!busy) gemini.removeKey(); }
             else if (which == 6) new AlertDialog.Builder(activity).setTitle("로그인·사용 권한 안내")
-                .setMessage("3p_delegated_access_policy_denied는 워크스페이스가 외부 앱 권한 위임을 거부했다는 안내입니다. SNU 관리자에게 외부 앱·ChatGPT 사용량 공유 허용을 문의하세요. 앱에서는 기관 정책을 우회할 수 없습니다.\n\n무료 ChatGPT 계정으로 GPT 사용량을 공유할 수는 없습니다. Gemini 무료 제공량을 쓰거나, 사용 권한이 있는 개인 ChatGPT 계정을 새로 연결하세요. 기존 연결은 등록 당시 워크스페이스에 묶여 있으므로 다른 워크스페이스를 연결하려면 계정 추가를 사용하세요.")
+                .setMessage("ChatGPT 로그인은 Codex 연결로 변경됐습니다. 기존 앱에서 연결했더라도 새로 로그인하세요. 브라우저 연결이 안 되면 계정 관리에서 기기 코드 로그인을 선택하세요.\n\n기관 워크스페이스의 정책 제한이나 Codex 사용 권한 제한은 앱에서 해제할 수 없습니다. 개인 워크스페이스로 다시 연결하거나 관리자에게 문의하세요. 무료 계정 지원 여부와 제공량은 OpenAI의 현재 정책에 따라 달라집니다. 사용이 안 되면 Gemini 또는 기본 따라 말하기를 이용할 수 있습니다.")
                 .setPositiveButton("확인", null).show();
             else if (which == 3 && session != null && !busy) new AlertDialog.Builder(activity).setMessage("현재 대화 기록을 이 휴대폰에서 삭제할까요?")
                 .setPositiveButton("삭제", (a, b) -> { try { storage.remove(session.getString("id")); setup(null); } catch (Exception e) { notice("대화를 삭제하지 못했습니다."); } })
